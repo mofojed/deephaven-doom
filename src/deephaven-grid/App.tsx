@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import "./App.css";
 import { DoomGridModel } from "./DoomGridModel";
 import { Grid, GridThemeType } from "@deephaven/grid";
@@ -20,6 +20,15 @@ function App() {
   const keyHandlers = useMemo(() => {
     return [model.keyHandler];
   }, [model]);
+
+  const [isMuted, setIsMuted] = useState(false);
+  const handleMuteClick = useCallback(() => {
+    const newIsMuted = !isMuted;
+    model.setMuted(newIsMuted);
+    setIsMuted(newIsMuted);
+    // Give focus back to the grid so the keyboard keeps controlling Doom
+    gridRef.current?.focus();
+  }, [isMuted, model]);
 
   // Enable to stop all mouse events
   // I have it turned off so you can still do selection in the grid, which kind of shows that it's more grid like.
@@ -49,6 +58,11 @@ function App() {
 
   return (
     <>
+      <div className="doom-toolbar">
+        <button type="button" onClick={handleMuteClick} aria-pressed={isMuted}>
+          {isMuted ? "🔇 Unmute" : "🔊 Mute"}
+        </button>
+      </div>
       <div
         style={{
           width: width * pixelSize + headerSize,

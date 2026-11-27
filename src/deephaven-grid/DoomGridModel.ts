@@ -85,6 +85,10 @@ export class DoomGridModel extends GridModel {
     return `rgba(${r}, ${g}, ${b})`;
   }
 
+  setMuted(muted: boolean) {
+    this.doom?.setMuted(muted);
+  }
+
   private handleKeyDown(event: GridKeyboardEvent) {
     console.log("Key down", event.key);
     this.doom?.keyDown(event instanceof Event ? event : event.nativeEvent);
