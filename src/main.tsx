@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { RouterProvider, createHashRouter } from "react-router-dom";
+import { Navigate, RouterProvider, createHashRouter } from "react-router-dom";
 import FPSStats from "react-fps-stats";
 import DeephavenApp from "./deephaven-grid/App.tsx";
 import AgGridApp from "./ag-grid/App.tsx";
@@ -7,6 +7,8 @@ import GlideGridApp from "./glide-grid/App.tsx";
 import RegularTableApp from "./regular-table/App.tsx";
 import DirectCanvasApp from "./direct-canvas/App.tsx";
 import CanvasImage from "./canvas-image/App.tsx";
+import TextDemoPage from "./text-demos/TextDemoPage.tsx";
+import BigTablePage from "./big-table/BigTablePage.tsx";
 
 import "./index.css";
 
@@ -34,6 +36,22 @@ const router = createHashRouter([
   {
     path: "/canvas-image",
     element: <CanvasImage />,
+  },
+  {
+    path: "/text",
+    element: <Navigate to="/text/matrix/deephaven" replace />,
+  },
+  {
+    path: "/text/:demoId/:gridId",
+    element: <TextDemoPage />,
+  },
+  {
+    path: "/scroll",
+    element: <Navigate to="/scroll/deephaven" replace />,
+  },
+  {
+    path: "/scroll/:gridId",
+    element: <BigTablePage />,
   },
 ]);
 

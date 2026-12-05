@@ -1,0 +1,32 @@
+.text-demo-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.text-demo-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.text-demo-nav a {
+  margin: 0 8px;
+}
+
+.text-demo-nav a.active {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.text-demo-description {
+  max-width: 1200px;
+  margin: 8px 0;
+  font-size: 14px;
+}
+
+.text-demo-description button {
+  margin-left: 12px;
+  padding: 0.2em 0.8em;
+}

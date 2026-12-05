@@ -1,4 +1,4 @@
-regular-table td {
+.doom-regular-table regular-table td {
   max-width: 10px !important;
   min-width: 10px !important;
   height: 10px !important;

@@ -1,0 +1,34 @@
+# Notes for agents
+
+Notes for working on the grid benchmarks. [README.md](README.md) describes the pages and has the latest results; read it first.
+
+## Layout
+
+- Each Doom page is `src/<grid>/App.tsx`, with routes in [src/main.tsx](src/main.tsx) (a hash router, so pages are at `#/...`).
+- Text demos are in [src/text-demos](src/text-demos), at `#/text/<demo>/<grid>`. Demos write characters, colours and backgrounds into a shared `TextFrame`, and each grid adapter in `grids/` draws it. Register demos in `demos/index.ts` and grids in `grids/index.ts`.
+- The billion-row scrolling table is in [src/big-table](src/big-table), at `#/scroll/<grid>?rows=<n>`. Cells come from `cellText(row, column)`, which hashes the row and column, so no rows are stored. Each adapter gives the page a `BigTableController` (`scrollToRow`, `visibleRows`), which the page puts on `window.bigTable` for the benchmark.
+- [scripts/benchmark.mjs](scripts/benchmark.mjs) has three suites: `SUITE=doom|text|scroll|all`. Add new pages to `PAGES`, `TEXT_DEMOS`/`TEXT_GRIDS` or `SCROLL_GRIDS` there.
+
+## Checking changes
+
+- `npx tsc --noEmit -p .` and `npm run lint` check the code. There are no unit tests.
+- Benchmark and screenshot against a production build, since React's development build is much slower: `npm run build`, then `npm run preview -- --strictPort` (port 4173), then `npm run benchmark`.
+- Check rendering by taking Playwright screenshots of each page in headless Chrome (`chromium.launch({ channel: "chrome" })`). Run throwaway scripts from inside the repo, e.g. `node --input-type=module -e '...'`, so `playwright` resolves from `node_modules`, and delete them afterwards.
+- Full runs are slow: about 8 minutes for `doom`, 35 for `text` and 12 for `scroll`. Use `RUNS=1 MEASURE_MS=2000` for a quick check. Don't run other heavy work while a benchmark runs, and update the README tables only from full runs, saying what was measured.
+- The README is formatted with Prettier: `npx prettier@3 --write README.md`.
+
+## Measuring fairly
+
+- 60 FPS is the vsync cap, and the canvas grids hit it on most pages, so FPS alone can't tell them apart. The benchmark also reports main-thread time per frame, from CDP `Performance.getMetrics` `TaskDuration`. Don't uncap the frame rate (`--disable-frame-rate-limit`): each library schedules its own drawing, so the frame counts stop meaning the same thing.
+- Demos animate by the clock, and skip a frame while the grid is still drawing the last one, so slow grids drop frames rather than slow the demo down. Keep demos cheap. The "No grid" text page and the canvas pages are baselines that show the demo's own cost and the least drawing can cost.
+- Use each grid the way its docs suggest, e.g. Glide's `updateCells()` with only the changed cells, and AG Grid's `refreshCells({ force: true })`. Note anything that favours or handicaps a grid in the README.
+- Wheel scrolling uses real input (`page.mouse.wheel`) with `--disable-smooth-scrolling`, since DOM grids ignore synthetic wheel events. The browser scrolls DOM grids off the main thread, so FPS can look fine while new rows are still blank. The benchmark doesn't catch that.
+
+## Gotchas
+
+- Chrome won't make an element taller than 33,554,428 px, about 1.7 million 20 px rows. AG Grid and regular-table scale the scroll position past that, so at a billion rows a wheel step moves thousands of rows, jumps land approximately, and AG Grid shows only 13 rows at the end of the table with the rest blank. That's how those grids behave, not a bug in the benchmark: report it, don't work around it. regular-table scales at a million rows too.
+- Glide's `scrollTo()` sends rows past the browser's height limit to the end of the table, so the Glide big table moves its `.dvn-scroller` scroll bar in proportion instead.
+- AG Grid's `getFirstDisplayedRowIndex()` includes buffer rows that are out of view, so the big table reads the visible rows from the DOM.
+- @deephaven/grid leaves a 1px gap around cell backgrounds for grid lines. The text demos turn grid lines off and use a `GridRenderer` that fills the whole cell. Set `cellHorizontalPadding` small for narrow cells, or the grid truncates their text. Set fixed column widths with `new GridMetricCalculator({ userColumnWidths })`.
+- Vite bundles all CSS into one file, so CSS in one page affects every page. Scope each page's CSS to a class on its container, like `.doom-regular-table` and `.text-grid-ag`.
+- `Doom.keyDown`/`keyUp` stop propagation. The text pages listen in the capture phase so the arrow keys steer Doom rather than the grid's selection.

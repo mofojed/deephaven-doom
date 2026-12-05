@@ -82,6 +82,7 @@ function App() {
   return (
     <>
       <div
+        className="doom-regular-table"
         style={{
           width: width * pixelSize,
           height: height * pixelSize,
