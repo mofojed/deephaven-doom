@@ -24,7 +24,7 @@ Then open http://localhost:5173/deephaven-doom/ in your browser. Each grid has i
 | [Canvas, cell by cell](#canvas-baselines) (baseline, not a grid) | http://localhost:5173/deephaven-doom/#/direct-canvas | 320 × 200 | 4 px      |
 | [Canvas, putImageData](#canvas-baselines) (baseline, not a grid) | http://localhost:5173/deephaven-doom/#/canvas-image  | 640 × 400 | 1 px      |
 
-There are also [text demos](#text-demos), at `#/text`, that draw coloured characters in every cell instead of coloured backgrounds, and [a billion row table](#scrolling-a-billion-rows), at `#/scroll`, to compare scrolling.
+There are also [text demos](#text-demos), at `#/text`, that draw coloured characters in every cell instead of coloured backgrounds, [a billion row table](#scrolling-a-billion-rows), at `#/scroll`, to compare scrolling, and [pivot tables](#pivot-tables) up to a million rows by a million columns, at `#/pivot`.
 
 Doom renders at 640 × 400. Each cell takes the colour of one pixel from the frame, so the 320 × 200 pages show every other pixel, and the 160 × 100 pages show every fourth pixel. The FPS counter in the top left shows how many frames per second the page manages.
 
@@ -117,6 +117,26 @@ The grids that scroll with the browser's own scrolling can't scroll through a bi
 
 To add a grid, add a component that takes `BigTableProps` to [src/big-table/grids](src/big-table/grids) and list it in `GRIDS` in [src/big-table/BigTablePage.tsx](src/big-table/BigTablePage.tsx). It gets the number of rows, takes each cell's text from `cellText()` in [src/big-table/BigTableData.ts](src/big-table/BigTableData.ts), and passes `setController` a way to jump to a row and to find the visible rows. Add it to `SCROLL_GRIDS` in [scripts/benchmark.mjs](scripts/benchmark.mjs) to benchmark it.
 
+## Pivot tables
+
+A pivot spreads one column of a table across many columns, one for each of its values, so a big pivot is wide as well as long. These pages show a pivot of the quantity each account traded in each product, with N accounts down the side and N products across the top, for N of 100, 1,000 and 1,000,000. The biggest has a million columns and a trillion cells. As with the big table, each cell is computed from its row and column when the grid asks for it, and a quarter of them are blank. Open http://localhost:5173/deephaven-doom/#/pivot, or a grid at `#/pivot/<grid>?n=<N>`, e.g. [#/pivot/ag-grid?n=1000000](http://localhost:5173/deephaven-doom/#/pivot/ag-grid?n=1000000). Links at the top switch grids and sizes, and buttons jump to a random cell or to the last cell. The accounts stay on the left as you scroll sideways. Columns are 120 px wide.
+
+| Grid                                                              | `<grid>`        | How it shows N columns                                                                                                                                   |
+| ----------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [@deephaven/grid](src/pivot-table/grids/DeephavenPivotTable.tsx)  | `deephaven`     | A `GridModel` with N + 1 columns, the first floating on the left for the accounts. It only asks the model about the columns in view.                     |
+| [AG Grid](src/pivot-table/grids/AgGridPivotTable.tsx)             | `ag-grid`       | A `ColDef` for each column, with the accounts pinned left. The rows hold no data, from the infinite row model, and a `valueGetter` computes each cell.   |
+| [Glide Data Grid](src/pivot-table/grids/GlidePivotTable.tsx)      | `glide-grid`    | A `GridColumn` for each column, with the accounts in a frozen first column, and text cells from `getCellContent`.                                        |
+| [regular-table](src/pivot-table/grids/RegularTablePivotTable.tsx) | `regular-table` | A data listener that returns the visible rows and columns, with the accounts as row headers. It only needs the number of columns, and sizes them to fit. |
+| [Canvas](src/pivot-table/grids/CanvasPivotTable.tsx) (baseline)   | `canvas`        | Not a grid: draws the visible cells straight onto a canvas, and scrolls by the wheel's delta.                                                            |
+
+The browser's size limit applies across as well as down: 33,554,428 px is about 280,000 columns of 120 px. So:
+
+- **AG Grid** and **Glide Data Grid** can't scroll past about column 280,000 of a million. Neither scales sideways scrolling, so the scroll bar ends there, and jumping further goes to the last column they can reach. AG Grid also needs a `ColDef` for every column, and takes about 25 seconds and 1.7 GB of memory to open a million columns. Glide needs a `GridColumn` for every column too, but only about 180 MB.
+- **regular-table** scales its scroll position both ways, but works out how far to scroll from an estimate of the column widths, so jumping to the last cell only reaches about column 560,000 of a million.
+- **@deephaven/grid** and the canvas baseline track the top row and left column themselves, so every cell is reachable.
+
+To add a grid, add a component that takes `PivotTableProps` to [src/pivot-table/grids](src/pivot-table/grids) and list it in `GRIDS` in [src/pivot-table/PivotTablePage.tsx](src/pivot-table/PivotTablePage.tsx). It gets N, takes each cell's text from `cellText()` and the labels from `rowHeaderText()` and `columnHeaderText()` in [src/pivot-table/PivotData.ts](src/pivot-table/PivotData.ts), and passes `setController` a way to jump to a cell and to find the visible rows and columns. Add it to `PIVOT_GRIDS` in [scripts/benchmark.mjs](scripts/benchmark.mjs) to benchmark it.
+
 ## Adding another grid
 
 1. Add a component in a new folder under [src](src), e.g. `src/my-grid/App.tsx`. Create a `Doom` from [src/doom/Doom.ts](src/doom/Doom.ts) with a callback that draws each `ImageData` frame in your grid, call `doom.start()` when it mounts and `doom.stop()` when it unmounts, and send key events to `doom.keyDown` and `doom.keyUp`. [src/direct-canvas/App.tsx](src/direct-canvas/App.tsx) is the smallest example.
@@ -190,6 +210,36 @@ Every grid opens a billion rows in under half a second and can scroll to the las
 
 FPS doesn't tell the whole story for the DOM based grids. The browser scrolls their content on the compositor thread, so it keeps drawing frames while the main thread is still filling in the new rows, and the rows can show up blank or late. This benchmark doesn't measure that. The canvas based grids draw each frame's rows before the frame is shown.
 
+### Pivot tables
+
+Each [pivot](#pivot-tables) is opened, then scrolled in two ways for 20 seconds each: with the mouse wheel over the table, alternating steps of 200 px down and 200 px right, which are 10 rows and 1.7 columns, and then by jumping to a random cell on every frame. Then it jumps to the last cell, to see if the grid can show it. Each entry shows the FPS, and in brackets the main thread time per frame.
+
+With 1,000,000 rows and 1,000,000 columns:
+
+| Grid              | Time to first cells |  JS heap | Last column reached | Wheel FPS      | Rows, columns per wheel step (exact is 10, 1.7) | Jumping FPS    |
+| ----------------- | ------------------: | -------: | ------------------: | -------------- | ----------------------------------------------: | -------------- |
+| @deephaven/grid   |              283 ms |    12 MB |           1,000,000 | 60.0 (2.3 ms)  |                                         10, 1.7 | 60.0 (8.8 ms)  |
+| AG Grid           |           24,711 ms | 1,682 MB |             279,621 | 28.0 (26.8 ms) |                                         10, 1.7 | 2.4 (435.4 ms) |
+| Glide Data Grid   |              659 ms |   179 MB |             279,621 | 60.0 (1.5 ms)  |                                         10, 1.7 | 60.0 (8.1 ms)  |
+| regular-table     |              350 ms |     9 MB |             558,756 | 59.6 (8.7 ms)  |                                         20, 2.6 | 3.4 (299.5 ms) |
+| Canvas (baseline) |              255 ms |     9 MB |           1,000,000 | 60.0 (1.2 ms)  |                                         10, 1.7 | 60.0 (3.8 ms)  |
+
+Every grid shows the last row, but only @deephaven/grid reaches the last column. AG Grid takes 25 seconds and 1.7 GB of memory to open, for a `ColDef` per column, then manages 28 FPS on the wheel and 2.4 FPS jumping around. Glide Data Grid opens in under a second and scrolls as fast as the canvas baseline, but needs 179 MB for its columns, and like AG Grid can't scroll past column 279,621. regular-table opens instantly and wheels at 60 FPS, but moves twice as far as it should, takes 300 ms to draw each jump, and its jump to the last cell falls short at column 558,756.
+
+With 100 and 1,000 rows and columns, the wheel runs out of rows before it stops, so this shows the time to first cells and jumping, as FPS (main thread time per frame):
+
+| Grid              | 100 × 100: first cells | 100 × 100: jumping | 1,000 × 1,000: first cells | 1,000 × 1,000: jumping |
+| ----------------- | ---------------------: | ------------------ | -------------------------: | ---------------------- |
+| @deephaven/grid   |                 285 ms | 60.0 (6.2 ms)      |                     271 ms | 60.0 (8.3 ms)          |
+| AG Grid           |                 445 ms | 24.6 (40.7 ms)     |                     447 ms | 19.6 (51.2 ms)         |
+| Glide Data Grid   |                 285 ms | 60.0 (4.2 ms)      |                     280 ms | 60.0 (4.4 ms)          |
+| regular-table     |                 328 ms | 53.9 (18.5 ms)     |                     352 ms | 55.5 (18.0 ms)         |
+| Canvas (baseline) |                 237 ms | 60.0 (3.4 ms)      |                     277 ms | 60.0 (3.7 ms)          |
+
+At these sizes every grid opens in under half a second, reaches the last cell, and keeps the wheel at 60 FPS with up to 7 ms of main thread time a frame. Only jumping around separates them, where the DOM based grids, AG Grid and regular-table, can't redraw a whole new screen of cells every frame.
+
+The full results are printed by `SUITE=pivot npm run benchmark`. The 1,000 and 1,000,000 sizes were measured with the first version of the suite, and the 100 size again after fixing how regular-table reports what it shows.
+
 ### Running the benchmarks
 
 The benchmarks run against a production build, since React's development build is a lot slower:
@@ -205,16 +255,18 @@ Then, in another terminal:
 npm run benchmark
 ```
 
-[scripts/benchmark.mjs](scripts/benchmark.mjs) opens each page in headless Chrome with [Playwright](https://playwright.dev/), in a 1800 × 1200 window so every grid is shown in full. It lets the Doom title screen demo play for 8 seconds, or a text demo run for 3 seconds, then counts animation frames for 20 seconds, and prints Markdown tables averaged over 3 runs per page. For the text demos and scrolling it also reads the main thread's task time from Chrome's `Performance.getMetrics`. The Doom pages take about 8 minutes, the 30 text demo pages about 35 minutes, and the 5 scrolling pages about 12 minutes. These environment variables change how it runs:
+[scripts/benchmark.mjs](scripts/benchmark.mjs) opens each page in headless Chrome with [Playwright](https://playwright.dev/), in a 1800 × 1200 window so every grid is shown in full. It lets the Doom title screen demo play for 8 seconds, or a text demo run for 3 seconds, then counts animation frames for 20 seconds, and prints Markdown tables averaged over 3 runs per page. For the text demos, scrolling and pivots it also reads the main thread's task time from Chrome's `Performance.getMetrics`. The Doom pages take about 8 minutes, the 30 text demo pages about 35 minutes, the 5 scrolling pages about 12 minutes, and the 15 pivot pages about 35 minutes. These environment variables change how it runs:
 
-| Variable         | Default                                 | Description                                                                                    |
-| ---------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `BASE_URL`       | `http://localhost:4173/deephaven-doom/` | The site to test                                                                               |
-| `SUITE`          | `all`                                   | Which pages to benchmark: `doom`, `text`, `scroll` or `all`                                    |
-| `RUNS`           | `3`                                     | Runs per page                                                                                  |
-| `WARMUP_MS`      | `8000`                                  | How long the Doom demo plays before measuring                                                  |
-| `TEXT_WARMUP_MS` | `3000`                                  | How long a text demo runs before measuring                                                     |
-| `SCROLL_ROWS`    | `1000000000`                            | Rows in the scrolling tables                                                                   |
-| `MEASURE_MS`     | `20000`                                 | How long to measure each run                                                                   |
-| `CHANNEL`        | `chrome`                                | Browser to use. `CHANNEL=` uses Playwright's Chromium, after `npx playwright install chromium` |
-| `HEADLESS`       | `1`                                     | `HEADLESS=0` shows the browser window                                                          |
+| Variable           | Default                                 | Description                                                                                    |
+| ------------------ | --------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `BASE_URL`         | `http://localhost:4173/deephaven-doom/` | The site to test                                                                               |
+| `SUITE`            | `all`                                   | Which pages to benchmark: `doom`, `text`, `scroll`, `pivot` or `all`                           |
+| `RUNS`             | `3`                                     | Runs per page                                                                                  |
+| `WARMUP_MS`        | `8000`                                  | How long the Doom demo plays before measuring                                                  |
+| `TEXT_WARMUP_MS`   | `3000`                                  | How long a text demo runs before measuring                                                     |
+| `SCROLL_ROWS`      | `1000000000`                            | Rows in the scrolling tables                                                                   |
+| `PIVOT_SIZES`      | `100,1000,1000000`                      | The sizes N of the N × N pivots                                                                |
+| `PIVOT_TIMEOUT_MS` | `120000`                                | How long to wait for a pivot to show its first cells before giving up on it                    |
+| `MEASURE_MS`       | `20000`                                 | How long to measure each run                                                                   |
+| `CHANNEL`          | `chrome`                                | Browser to use. `CHANNEL=` uses Playwright's Chromium, after `npx playwright install chromium` |
+| `HEADLESS`         | `1`                                     | `HEADLESS=0` shows the browser window                                                          |

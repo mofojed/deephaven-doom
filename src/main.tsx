@@ -9,6 +9,7 @@ import DirectCanvasApp from "./direct-canvas/App.tsx";
 import CanvasImage from "./canvas-image/App.tsx";
 import TextDemoPage from "./text-demos/TextDemoPage.tsx";
 import BigTablePage from "./big-table/BigTablePage.tsx";
+import PivotTablePage from "./pivot-table/PivotTablePage.tsx";
 
 import "./index.css";
 
@@ -52,6 +53,14 @@ const router = createHashRouter([
   {
     path: "/scroll/:gridId",
     element: <BigTablePage />,
+  },
+  {
+    path: "/pivot",
+    element: <Navigate to="/pivot/deephaven?n=1000" replace />,
+  },
+  {
+    path: "/pivot/:gridId",
+    element: <PivotTablePage />,
   },
 ]);
 

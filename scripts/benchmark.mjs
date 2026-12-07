@@ -8,7 +8,7 @@ const WARMUP_MS = Number(process.env.WARMUP_MS ?? 8000);
 const TEXT_WARMUP_MS = Number(process.env.TEXT_WARMUP_MS ?? 3000);
 const MEASURE_MS = Number(process.env.MEASURE_MS ?? 20000);
 const RUNS = Number(process.env.RUNS ?? 3);
-// Which benchmarks to run: `doom`, `text`, `scroll` or `all`
+// Which benchmarks to run: `doom`, `text`, `scroll`, `pivot` or `all`
 const SUITE = process.env.SUITE ?? "all";
 // Use the installed Chrome by default, so the GPU is used. Set CHANNEL= to use Playwright's bundled Chromium.
 const CHANNEL = process.env.CHANNEL ?? "chrome";
@@ -49,7 +49,15 @@ const SCROLL_GRIDS = [
   { id: "regular-table", name: "regular-table" },
   { id: "canvas", name: "Canvas (baseline)" },
 ];
+
+// The pivot pages in src/pivot-table, at #/pivot/<grid>?n=<size>, with size rows and size columns
+const PIVOT_SIZES = (process.env.PIVOT_SIZES ?? "100,1000,1000000").split(",").map(Number);
+const PIVOT_GRIDS = SCROLL_GRIDS;
+// How long to wait for a pivot to show its first cells before giving up on it
+const PIVOT_TIMEOUT_MS = Number(process.env.PIVOT_TIMEOUT_MS ?? 120000);
+
 const ROW_HEIGHT = 20;
+const PIVOT_COLUMN_WIDTH = 120;
 // One notch of a mouse wheel is usually 100 to 120 px, so this is a quick spin
 const WHEEL_DELTA = 200;
 const WHEEL_INTERVAL_MS = 16;
@@ -64,9 +72,9 @@ function average(values) {
 
 /**
  * Counts animation frames for `ms`, and the main thread's task time: script, style, layout and paint, but not GPU work.
- * With `jump`, scrolls the big table to a random row on every frame.
+ * With `jump: "row"`, scrolls the big table to a random row on every frame, and with `jump: "cell"`, the pivot to a random cell.
  */
-async function measureFrames(page, ms, { jump = false } = {}) {
+async function measureFrames(page, ms, { jump = null } = {}) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");
   const taskSeconds = async () => {
@@ -81,8 +89,11 @@ async function measureFrames(page, ms, { jump = false } = {}) {
         const tick = (time) => {
           times.push(time);
           if (time - times[0] < ms) {
-            if (jump) {
+            if (jump === "row") {
               window.bigTable.scrollToRow(Math.floor(Math.random() * window.bigTable.rowCount));
+            } else if (jump === "cell") {
+              const { size } = window.pivotTable;
+              window.pivotTable.scrollToCell(Math.floor(Math.random() * size), Math.floor(Math.random() * size));
             }
             requestAnimationFrame(tick);
           } else {
@@ -150,7 +161,7 @@ async function measureScroll(browser, gridId) {
     await page.waitForTimeout(500);
     const wheelRows = (await visibleRows(page)).top - wheelStartTop;
 
-    const jump = await measureFrames(page, MEASURE_MS, { jump: true });
+    const jump = await measureFrames(page, MEASURE_MS, { jump: "row" });
 
     // Jump to rows spread through the table, and see how far from each the grid lands
     const errors = [];
@@ -178,9 +189,94 @@ async function measureScroll(browser, gridId) {
   }
 }
 
+/**
+ * Spins the mouse wheel over the middle of the page's grid while counting frames, alternating down and right steps,
+ * and returns how many of each it took
+ */
+async function measureWheel(page, delta) {
+  const center = await page.evaluate(() => {
+    const rect = document.querySelector(".text-demo-page > :last-child").getBoundingClientRect();
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  });
+  await page.mouse.move(center.x, center.y);
+  let downSteps = 0;
+  let rightSteps = 0;
+  let measuring = true;
+  const frames = measureFrames(page, MEASURE_MS).finally(() => {
+    measuring = false;
+  });
+  while (measuring) {
+    if (downSteps <= rightSteps) {
+      await page.mouse.wheel(0, delta);
+      downSteps += 1;
+    } else {
+      await page.mouse.wheel(delta, 0);
+      rightSteps += 1;
+    }
+    await page.waitForTimeout(WHEEL_INTERVAL_MS);
+  }
+  return { ...(await frames), downSteps, rightSteps };
+}
+
+const visibleRange = (page) => page.evaluate(() => window.pivotTable?.visibleRange());
+
+/**
+ * Loads a size × size pivot, scrolls it down and right with the mouse wheel, then jumps to random cells, then checks whether
+ * the last cell can be reached. Returns `{ failed }` if the pivot doesn't show any cells in time.
+ */
+async function measurePivot(browser, gridId, size) {
+  const page = await browser.newPage({ viewport: { width: 1800, height: 1200 } });
+  try {
+    const start = Date.now();
+    await page.goto(`${BASE_URL}#/pivot/${gridId}?n=${size}`);
+    try {
+      await page.waitForFunction(() => window.pivotTable?.visibleRange() != null, null, { timeout: PIVOT_TIMEOUT_MS });
+    } catch {
+      return { failed: true };
+    }
+    const readyMs = Date.now() - start;
+    await page.waitForTimeout(1000);
+    const heapMB = await page.evaluate(() => performance.memory.usedJSHeapSize / 1e6);
+
+    const wheelStart = await visibleRange(page);
+    const wheel = await measureWheel(page, WHEEL_DELTA);
+    await page.waitForTimeout(500);
+    const wheelEnd = await visibleRange(page);
+
+    const jump = await measureFrames(page, MEASURE_MS, { jump: "cell" });
+
+    await page.evaluate((last) => window.pivotTable.scrollToCell(last, last), size - 1);
+    await page.waitForTimeout(500);
+    const end = await visibleRange(page);
+
+    return {
+      failed: false,
+      readyMs,
+      heapMB,
+      wheel: {
+        ...wheel,
+        // Small pivots run out of rows or columns before the wheel stops, which makes the steps look short
+        rowsPerStep: wheelEnd.bottom >= size - 1 ? null : (wheelEnd.top - wheelStart.top) / wheel.downSteps,
+        columnsPerStep: wheelEnd.right >= size - 1 ? null : (wheelEnd.left - wheelStart.left) / wheel.rightSteps,
+      },
+      jump,
+      lastRow: end.bottom,
+      lastColumn: end.right,
+    };
+  } finally {
+    await page.close();
+  }
+}
+
 /** Averages each number in a list of results with the same shape */
 function averageResults(runs) {
   const [first] = runs;
+  if (runs.some((run) => run == null)) {
+    return null;
+  }
+  if (runs.some((run) => run?.failed)) {
+    return { failed: true };
+  }
   if (typeof first === "number") {
     return average(runs);
   }
@@ -303,6 +399,53 @@ if (SUITE === "all" || SUITE === "scroll") {
       `| ${grid.name} | ${readyMs.toFixed(0)} ms | ${jump.fps.toFixed(1)} | ${jump.busy.toFixed(1)} ms | ${jump.p95.toFixed(
         0
       )} ms | ${Math.round(jump.error).toLocaleString("en-US")} | ${reachesEnd ? "Yes" : "No"} | ${Math.round(rowsAtEnd)} |`
+    );
+  }
+  output.push("");
+}
+
+if (SUITE === "all" || SUITE === "pivot") {
+  const results = [];
+  for (const size of PIVOT_SIZES) {
+    for (const grid of PIVOT_GRIDS) {
+      const label = `${size} × ${size} pivot in ${grid.name}`;
+      results.push({ size, grid, ...(await measureRuns(label, () => measurePivot(browser, grid.id, size))) });
+    }
+  }
+  const expectedRows = WHEEL_DELTA / ROW_HEIGHT;
+  const expectedColumns = WHEEL_DELTA / PIVOT_COLUMN_WIDTH;
+  const fmt = (value) => Math.round(value).toLocaleString("en-US");
+
+  output.push("### Pivot tables: loading and reaching the last cell", "");
+  output.push("| Size | Grid | Time to first cells | JS heap | Last row reached | Last column reached |");
+  output.push("| --- | --- | ---: | ---: | ---: | ---: |");
+  for (const { size, grid, failed, readyMs, heapMB, lastRow, lastColumn } of results) {
+    const name = `${fmt(size)} × ${fmt(size)}`;
+    if (failed) {
+      output.push(`| ${name} | ${grid.name} | Didn't load in ${PIVOT_TIMEOUT_MS / 1000} s | | | |`);
+      continue;
+    }
+    output.push(
+      `| ${name} | ${grid.name} | ${fmt(readyMs)} ms | ${fmt(heapMB)} MB | ${fmt(lastRow + 1)} | ${fmt(lastColumn + 1)} |`
+    );
+  }
+  output.push("");
+
+  output.push("### Pivot tables: scrolling", "");
+  output.push(
+    `| Size | Grid | Wheel FPS | Wheel main thread time per frame | Rows, columns per wheel step (exact is ${expectedRows}, ${expectedColumns.toFixed(1)}) | Random jump FPS | Jump main thread time per frame |`
+  );
+  output.push("| --- | --- | ---: | ---: | ---: | ---: | ---: |");
+  for (const { size, grid, failed, wheel, jump } of results) {
+    if (failed) {
+      continue;
+    }
+    output.push(
+      `| ${fmt(size)} × ${fmt(size)} | ${grid.name} | ${wheel.fps.toFixed(1)} | ${wheel.busy.toFixed(1)} ms | ${
+        wheel.rowsPerStep == null ? "–" : fmt(wheel.rowsPerStep)
+      }, ${wheel.columnsPerStep == null ? "–" : wheel.columnsPerStep.toFixed(1)} | ${jump.fps.toFixed(1)} | ${jump.busy.toFixed(
+        1
+      )} ms |`
     );
   }
   output.push("");

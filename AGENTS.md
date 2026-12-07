@@ -7,14 +7,15 @@ Notes for working on the grid benchmarks. [README.md](README.md) describes the p
 - Each Doom page is `src/<grid>/App.tsx`, with routes in [src/main.tsx](src/main.tsx) (a hash router, so pages are at `#/...`).
 - Text demos are in [src/text-demos](src/text-demos), at `#/text/<demo>/<grid>`. Demos write characters, colours and backgrounds into a shared `TextFrame`, and each grid adapter in `grids/` draws it. Register demos in `demos/index.ts` and grids in `grids/index.ts`.
 - The billion-row scrolling table is in [src/big-table](src/big-table), at `#/scroll/<grid>?rows=<n>`. Cells come from `cellText(row, column)`, which hashes the row and column, so no rows are stored. Each adapter gives the page a `BigTableController` (`scrollToRow`, `visibleRows`), which the page puts on `window.bigTable` for the benchmark.
-- [scripts/benchmark.mjs](scripts/benchmark.mjs) has three suites: `SUITE=doom|text|scroll|all`. Add new pages to `PAGES`, `TEXT_DEMOS`/`TEXT_GRIDS` or `SCROLL_GRIDS` there.
+- The N × N pivot tables are in [src/pivot-table](src/pivot-table), at `#/pivot/<grid>?n=<n>`, for N of 100, 1,000 and 1,000,000. Like the big table, cells come from `cellText(row, column)`, and each adapter gives the page a `PivotController` (`scrollToCell`, `visibleRange`), which the page puts on `window.pivotTable`. Columns in the controller count only the value columns, not the row labels.
+- [scripts/benchmark.mjs](scripts/benchmark.mjs) has four suites: `SUITE=doom|text|scroll|pivot|all`. Add new pages to `PAGES`, `TEXT_DEMOS`/`TEXT_GRIDS`, `SCROLL_GRIDS` or `PIVOT_GRIDS` there.
 
 ## Checking changes
 
 - `npx tsc --noEmit -p .` and `npm run lint` check the code. There are no unit tests.
 - Benchmark and screenshot against a production build, since React's development build is much slower: `npm run build`, then `npm run preview -- --strictPort` (port 4173), then `npm run benchmark`.
 - Check rendering by taking Playwright screenshots of each page in headless Chrome (`chromium.launch({ channel: "chrome" })`). Run throwaway scripts from inside the repo, e.g. `node --input-type=module -e '...'`, so `playwright` resolves from `node_modules`, and delete them afterwards.
-- Full runs are slow: about 8 minutes for `doom`, 35 for `text` and 12 for `scroll`. Use `RUNS=1 MEASURE_MS=2000` for a quick check. Don't run other heavy work while a benchmark runs, and update the README tables only from full runs, saying what was measured.
+- Full runs are slow: about 8 minutes for `doom`, 35 for `text`, 12 for `scroll` and 35 for `pivot`. Use `RUNS=1 MEASURE_MS=2000` for a quick check. Don't run other heavy work while a benchmark runs, and update the README tables only from full runs, saying what was measured.
 - The README is formatted with Prettier: `npx prettier@3 --write README.md`.
 
 ## Measuring fairly
@@ -26,7 +27,7 @@ Notes for working on the grid benchmarks. [README.md](README.md) describes the p
 
 ## Gotchas
 
-- Chrome won't make an element taller than 33,554,428 px, about 1.7 million 20 px rows. AG Grid and regular-table scale the scroll position past that, so at a billion rows a wheel step moves thousands of rows, jumps land approximately, and AG Grid shows only 13 rows at the end of the table with the rest blank. That's how those grids behave, not a bug in the benchmark: report it, don't work around it. regular-table scales at a million rows too.
+- Chrome won't make an element taller than 33,554,428 px, about 1.7 million 20 px rows. AG Grid and regular-table scale the scroll position past that, so at a billion rows a wheel step moves thousands of rows, jumps land approximately, and AG Grid shows only 13 rows at the end of the table with the rest blank. That's how those grids behave, not a bug in the benchmark: report it, don't work around it. regular-table scales at a million rows too. Sideways it's about 280,000 120 px columns: AG Grid and Glide can't scroll past that in the million column pivot, and regular-table's jumps fall short.
 - Glide's `scrollTo()` sends rows past the browser's height limit to the end of the table, so the Glide big table moves its `.dvn-scroller` scroll bar in proportion instead.
 - AG Grid's `getFirstDisplayedRowIndex()` includes buffer rows that are out of view, so the big table reads the visible rows from the DOM.
 - @deephaven/grid leaves a 1px gap around cell backgrounds for grid lines. The text demos turn grid lines off and use a `GridRenderer` that fills the whole cell. Set `cellHorizontalPadding` small for narrow cells, or the grid truncates their text. Set fixed column widths with `new GridMetricCalculator({ userColumnWidths })`.
