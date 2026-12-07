@@ -10,8 +10,9 @@ import {
   TABLE_HEIGHT,
   TABLE_WIDTH,
   cellText,
-  columnHeaderText,
-  rowHeaderText,
+  columnLabel,
+  indentedRowLabel,
+  toggleLabel,
 } from "../PivotData";
 
 const PADDING = 6;
@@ -21,7 +22,7 @@ const HEADER_BACKGROUND = "#e8ebef";
 const TEXT_COLOR = "#222222";
 
 /** Not a grid: the least a pivot needs to scroll, drawing only the visible cells on a canvas */
-function CanvasPivotTable({ size, setController }: PivotTableProps) {
+function CanvasPivotTable({ rows, columns, setController }: PivotTableProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -30,8 +31,6 @@ function CanvasPivotTable({ size, setController }: PivotTableProps) {
     if (canvas == null || ctx == null) {
       return;
     }
-    const maxTop = Math.max(0, size - BODY_HEIGHT / ROW_HEIGHT);
-    const maxLeft = Math.max(0, size - BODY_WIDTH / COLUMN_WIDTH);
     // The first visible row and column, with a fraction for a partly scrolled one
     let top = 0;
     let left = 0;
@@ -55,18 +54,20 @@ function CanvasPivotTable({ size, setController }: PivotTableProps) {
       ctx.rect(ROW_HEADER_WIDTH, HEADER_HEIGHT, BODY_WIDTH, BODY_HEIGHT);
       ctx.clip();
       ctx.textAlign = "right";
-      for (let r = firstRow, y = HEADER_HEIGHT - yOffset; y < TABLE_HEIGHT && r < size; r += 1, y += ROW_HEIGHT) {
+      const columnKeys: number[] = [];
+      for (let c = firstColumn, x = ROW_HEADER_WIDTH - xOffset; x < TABLE_WIDTH && c < columns.count; c += 1) {
+        columnKeys.push(columns.keyAt(c));
+        x += COLUMN_WIDTH;
+      }
+      for (let r = firstRow, y = HEADER_HEIGHT - yOffset; y < TABLE_HEIGHT && r < rows.count; r += 1, y += ROW_HEIGHT) {
         if (r % 2 === 1) {
           ctx.fillStyle = "#f4f6f8";
           ctx.fillRect(ROW_HEADER_WIDTH, y, BODY_WIDTH, ROW_HEIGHT);
         }
         ctx.fillStyle = TEXT_COLOR;
-        for (
-          let c = firstColumn, x = ROW_HEADER_WIDTH - xOffset;
-          x < TABLE_WIDTH && c < size;
-          c += 1, x += COLUMN_WIDTH
-        ) {
-          ctx.fillText(cellText(r, c), x + COLUMN_WIDTH - PADDING, y + ROW_HEIGHT / 2);
+        const rowKey = rows.keyAt(r);
+        for (let i = 0, x = ROW_HEADER_WIDTH - xOffset; i < columnKeys.length; i += 1, x += COLUMN_WIDTH) {
+          ctx.fillText(cellText(rowKey, columnKeys[i]), x + COLUMN_WIDTH - PADDING, y + ROW_HEIGHT / 2);
         }
       }
       ctx.restore();
@@ -80,8 +81,8 @@ function CanvasPivotTable({ size, setController }: PivotTableProps) {
       ctx.fillRect(0, HEADER_HEIGHT, ROW_HEADER_WIDTH, BODY_HEIGHT);
       ctx.fillStyle = TEXT_COLOR;
       ctx.textAlign = "left";
-      for (let r = firstRow, y = HEADER_HEIGHT - yOffset; y < TABLE_HEIGHT && r < size; r += 1, y += ROW_HEIGHT) {
-        ctx.fillText(rowHeaderText(r), PADDING, y + ROW_HEIGHT / 2);
+      for (let r = firstRow, y = HEADER_HEIGHT - yOffset; y < TABLE_HEIGHT && r < rows.count; r += 1, y += ROW_HEIGHT) {
+        ctx.fillText(indentedRowLabel(rows, r), PADDING, y + ROW_HEIGHT / 2);
       }
       ctx.restore();
 
@@ -96,10 +97,14 @@ function CanvasPivotTable({ size, setController }: PivotTableProps) {
       ctx.textAlign = "right";
       for (
         let c = firstColumn, x = ROW_HEADER_WIDTH - xOffset;
-        x < TABLE_WIDTH && c < size;
+        x < TABLE_WIDTH && c < columns.count;
         c += 1, x += COLUMN_WIDTH
       ) {
-        ctx.fillText(columnHeaderText(c), x + COLUMN_WIDTH - PADDING, HEADER_HEIGHT / 2);
+        ctx.fillText(
+          toggleLabel(columnLabel(columns.keyAt(c)), columns, c),
+          x + COLUMN_WIDTH - PADDING,
+          HEADER_HEIGHT / 2,
+        );
       }
       ctx.restore();
 
@@ -111,12 +116,42 @@ function CanvasPivotTable({ size, setController }: PivotTableProps) {
     };
 
     const scrollTo = (newTop: number, newLeft: number) => {
-      top = Math.max(0, Math.min(maxTop, newTop));
-      left = Math.max(0, Math.min(maxLeft, newLeft));
+      top = Math.max(0, Math.min(rows.count - BODY_HEIGHT / ROW_HEIGHT, newTop));
+      left = Math.max(0, Math.min(columns.count - BODY_WIDTH / COLUMN_WIDTH, newLeft));
       if (animationFrameId == null) {
         animationFrameId = requestAnimationFrame(draw);
       }
     };
+
+    const toggleRow = (row: number) => {
+      if (rows.toggle(row)) {
+        scrollTo(top, left);
+      }
+    };
+    const toggleColumn = (column: number) => {
+      if (columns.toggle(column)) {
+        scrollTo(top, left);
+      }
+    };
+
+    // Clicking an account or a product header expands or collapses it
+    const handleClick = (event: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      if (x < ROW_HEADER_WIDTH && y >= HEADER_HEIGHT) {
+        const row = Math.floor(top + (y - HEADER_HEIGHT) / ROW_HEIGHT);
+        if (row < rows.count) {
+          toggleRow(row);
+        }
+      } else if (x >= ROW_HEADER_WIDTH && y < HEADER_HEIGHT) {
+        const column = Math.floor(left + (x - ROW_HEADER_WIDTH) / COLUMN_WIDTH);
+        if (column < columns.count) {
+          toggleColumn(column);
+        }
+      }
+    };
+    canvas.addEventListener("click", handleClick);
 
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault();
@@ -131,21 +166,24 @@ function CanvasPivotTable({ size, setController }: PivotTableProps) {
       scrollToCell: (row, column) => scrollTo(row, column),
       visibleRange: () => ({
         top: Math.floor(top),
-        bottom: Math.min(size, Math.ceil(top + BODY_HEIGHT / ROW_HEIGHT)) - 1,
+        bottom: Math.min(rows.count, Math.ceil(top + BODY_HEIGHT / ROW_HEIGHT)) - 1,
         left: Math.floor(left),
-        right: Math.min(size, Math.ceil(left + BODY_WIDTH / COLUMN_WIDTH)) - 1,
+        right: Math.min(columns.count, Math.ceil(left + BODY_WIDTH / COLUMN_WIDTH)) - 1,
       }),
+      toggleRow,
+      toggleColumn,
     });
     scrollTo(0, 0);
 
     return () => {
       setController(null);
       canvas.removeEventListener("wheel", handleWheel);
+      canvas.removeEventListener("click", handleClick);
       if (animationFrameId != null) {
         cancelAnimationFrame(animationFrameId);
       }
     };
-  }, [size, setController]);
+  }, [rows, columns, setController]);
 
   return <canvas ref={canvasRef} width={TABLE_WIDTH} height={TABLE_HEIGHT} />;
 }

@@ -24,7 +24,7 @@ Then open http://localhost:5173/deephaven-doom/ in your browser. Each grid has i
 | [Canvas, cell by cell](#canvas-baselines) (baseline, not a grid) | http://localhost:5173/deephaven-doom/#/direct-canvas | 320 × 200 | 4 px      |
 | [Canvas, putImageData](#canvas-baselines) (baseline, not a grid) | http://localhost:5173/deephaven-doom/#/canvas-image  | 640 × 400 | 1 px      |
 
-There are also [text demos](#text-demos), at `#/text`, that draw coloured characters in every cell instead of coloured backgrounds, [a billion row table](#scrolling-a-billion-rows), at `#/scroll`, to compare scrolling, and [pivot tables](#pivot-tables) up to a million rows by a million columns, at `#/pivot`.
+There are also [text demos](#text-demos), at `#/text`, that draw coloured characters in every cell instead of coloured backgrounds, [a billion row table](#scrolling-a-billion-rows), at `#/scroll`, to compare scrolling, and [pivot tables](#pivot-tables) with rows and columns that expand, at `#/pivot`.
 
 Doom renders at 640 × 400. Each cell takes the colour of one pixel from the frame, so the 320 × 200 pages show every other pixel, and the 160 × 100 pages show every fourth pixel. The FPS counter in the top left shows how many frames per second the page manages.
 
@@ -119,23 +119,21 @@ To add a grid, add a component that takes `BigTableProps` to [src/big-table/grid
 
 ## Pivot tables
 
-A pivot spreads one column of a table across many columns, one for each of its values, so a big pivot is wide as well as long. These pages show a pivot of the quantity each account traded in each product, with N accounts down the side and N products across the top, for N of 100, 1,000 and 1,000,000. The biggest has a million columns and a trillion cells. As with the big table, each cell is computed from its row and column when the grid asks for it, and a quarter of them are blank. Open http://localhost:5173/deephaven-doom/#/pivot, or a grid at `#/pivot/<grid>?n=<N>`, e.g. [#/pivot/ag-grid?n=1000000](http://localhost:5173/deephaven-doom/#/pivot/ag-grid?n=1000000). Links at the top switch grids and sizes, and buttons jump to a random cell or to the last cell. The accounts stay on the left as you scroll sideways. Columns are 120 px wide.
+A pivot spreads one column of a table across many columns, one for each of its values, and lets you expand a row or column to break it down further, so a big pivot is wide as well as long, and changes shape as you use it. These pages show a pivot of the quantity each account traded in each product, starting with N accounts down the side and N products across the top, for N of 1,000, 10,000 and 100,000. Click an account, or a product's header, to expand it into 10 more, e.g. Account 5 into Accounts 5.1 to 5.10, and click one of those to expand it into 10 more again, two levels deep. Each expanded row and column stays as a total above or before its children. As with the big table, each cell is computed from its row and column when the grid asks for it, so the totals are made up rather than summed. Open http://localhost:5173/deephaven-doom/#/pivot, or a grid at `#/pivot/<grid>?n=<N>`, e.g. [#/pivot/ag-grid?n=10000](http://localhost:5173/deephaven-doom/#/pivot/ag-grid?n=10000). Links at the top switch grids and sizes, and buttons jump to a random cell or to the last cell. The accounts stay on the left as you scroll sideways. Columns are 150 px wide.
 
-| Grid                                                              | `<grid>`        | How it shows N columns                                                                                                                                   |
-| ----------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [@deephaven/grid](src/pivot-table/grids/DeephavenPivotTable.tsx)  | `deephaven`     | A `GridModel` with N + 1 columns, the first floating on the left for the accounts. It only asks the model about the columns in view.                     |
-| [AG Grid](src/pivot-table/grids/AgGridPivotTable.tsx)             | `ag-grid`       | A `ColDef` for each column, with the accounts pinned left. The rows hold no data, from the infinite row model, and a `valueGetter` computes each cell.   |
-| [Glide Data Grid](src/pivot-table/grids/GlidePivotTable.tsx)      | `glide-grid`    | A `GridColumn` for each column, with the accounts in a frozen first column, and text cells from `getCellContent`.                                        |
-| [regular-table](src/pivot-table/grids/RegularTablePivotTable.tsx) | `regular-table` | A data listener that returns the visible rows and columns, with the accounts as row headers. It only needs the number of columns, and sizes them to fit. |
-| [Canvas](src/pivot-table/grids/CanvasPivotTable.tsx) (baseline)   | `canvas`        | Not a grid: draws the visible cells straight onto a canvas, and scrolls by the wheel's delta.                                                            |
+Only @deephaven/grid has expandable rows built in, and none of the grids has columns that expand in its free version: AG Grid's row grouping and pivoting are in AG Grid Enterprise, and @deephaven/grid 1.34 has an `ExpandableColumnGridModel` interface, but doesn't draw or click it yet. So each page keeps track of what's expanded in a `PivotAxis` in [src/pivot-table/PivotData.ts](src/pivot-table/PivotData.ts), which only stores the expanded rows or columns, and finds the row or column at an index with a binary search over them. Each grid then shows the new rows and columns the way it's built to:
 
-The browser's size limit applies across as well as down: 33,554,428 px is about 280,000 columns of 120 px. So:
+| Grid                                                              | `<grid>`        | How it expands rows and columns                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [@deephaven/grid](src/pivot-table/grids/DeephavenPivotTable.tsx)  | `deephaven`     | An `ExpandableGridModel`, so the grid draws the tree of accounts and expands them itself. Its column count changes when a product expands, and a mouse handler on the headers expands the products, which show an arrow.                                                    |
+| [AG Grid](src/pivot-table/grids/AgGridPivotTable.tsx)             | `ag-grid`       | The infinite row model. Expanding an account changes the row count and reloads the rows with `refreshInfiniteCache()`. Expanding a product replaces the column definitions with a `ColDef` for every column, which AG Grid needs even though it only renders those in view. |
+| [Glide Data Grid](src/pivot-table/grids/GlidePivotTable.tsx)      | `glide-grid`    | Expanding changes the `rows` count, or the `columns` array, which needs an entry for every column, and passes a new `getCellContent` so the grid redraws every cell.                                                                                                        |
+| [regular-table](src/pivot-table/grids/RegularTablePivotTable.tsx) | `regular-table` | Expanding changes the number of rows or columns the data listener reports, then calls `draw()`. The listener only returns the cells in view. Its columns size to fit their contents.                                                                                        |
+| [Canvas](src/pivot-table/grids/CanvasPivotTable.tsx) (baseline)   | `canvas`        | Not a grid: draws the visible cells straight onto a canvas, and redraws after expanding.                                                                                                                                                                                    |
 
-- **AG Grid** and **Glide Data Grid** can't scroll past about column 280,000 of a million. Neither scales sideways scrolling, so the scroll bar ends there, and jumping further goes to the last column they can reach. AG Grid also needs a `ColDef` for every column, and takes about 25 seconds and 1.7 GB of memory to open a million columns. Glide needs a `GridColumn` for every column too, but only about 180 MB.
-- **regular-table** scales its scroll position both ways, but works out how far to scroll from an estimate of the column widths, so jumping to the last cell only reaches about column 560,000 of a million.
-- **@deephaven/grid** and the canvas baseline track the top row and left column themselves, so every cell is reachable.
+The grids other than @deephaven/grid show the tree of accounts with ▸ and ▾ arrows, indented with spaces.
 
-To add a grid, add a component that takes `PivotTableProps` to [src/pivot-table/grids](src/pivot-table/grids) and list it in `GRIDS` in [src/pivot-table/PivotTablePage.tsx](src/pivot-table/PivotTablePage.tsx). It gets N, takes each cell's text from `cellText()` and the labels from `rowHeaderText()` and `columnHeaderText()` in [src/pivot-table/PivotData.ts](src/pivot-table/PivotData.ts), and passes `setController` a way to jump to a cell and to find the visible rows and columns. Add it to `PIVOT_GRIDS` in [scripts/benchmark.mjs](scripts/benchmark.mjs) to benchmark it.
+To add a grid, add a component that takes `PivotTableProps` to [src/pivot-table/grids](src/pivot-table/grids) and list it in `GRIDS` in [src/pivot-table/PivotTablePage.tsx](src/pivot-table/PivotTablePage.tsx). It gets the `rows` and `columns` axes, takes each row's and column's key from `keyAt()`, each cell's text from `cellText()` and the labels from `rowLabel()` and `columnLabel()` in [src/pivot-table/PivotData.ts](src/pivot-table/PivotData.ts), and passes `setController` a way to jump to a cell, find the visible rows and columns, and expand or collapse a row or column. Add it to `PIVOT_GRIDS` in [scripts/benchmark.mjs](scripts/benchmark.mjs) to benchmark it.
 
 ## Adding another grid
 
@@ -212,33 +210,33 @@ FPS doesn't tell the whole story for the DOM based grids. The browser scrolls th
 
 ### Pivot tables
 
-Each [pivot](#pivot-tables) is opened, then scrolled in two ways for 20 seconds each: with the mouse wheel over the table, alternating steps of 200 px down and 200 px right, which are 10 rows and 1.7 columns, and then by jumping to a random cell on every frame. Then it jumps to the last cell, to see if the grid can show it. Each entry shows the FPS, and in brackets the main thread time per frame.
+Each [pivot](#pivot-tables) is opened and scrolled to its middle. Then it expands the account at the top, then that account's first child, then collapses the account, and does the same with the product on the left, timing each one from the click until the grid has finished drawing: the first frame after which two frames in a row come on time. The page only draws at the next frame, so a grid that finishes straight away takes up to 17 ms. Last, it expands or collapses a random account and product in view on every frame for 20 seconds.
 
-With 1,000,000 rows and 1,000,000 columns:
+| Size              | Grid              | Time to first cells | JS heap | Expand a row, then its child | Collapse the row | Expand a column, then its child | Collapse the column | Toggling a row and a column every frame: FPS (main thread time per frame) |
+| ----------------- | ----------------- | ------------------: | ------: | ---------------------------: | ---------------: | ------------------------------: | ------------------: | ------------------------------------------------------------------------: |
+| 1,000 × 1,000     | @deephaven/grid   |              298 ms |   12 MB |                 33 ms, 12 ms |            13 ms |                    13 ms, 12 ms |               13 ms |                                                             60.0 (6.6 ms) |
+| 1,000 × 1,000     | AG Grid           |              482 ms |   19 MB |                 51 ms, 31 ms |            25 ms |                  174 ms, 105 ms |               76 ms |                                                            16.0 (62.6 ms) |
+| 1,000 × 1,000     | Glide Data Grid   |              281 ms |   11 MB |                 12 ms, 11 ms |            13 ms |                    13 ms, 13 ms |               13 ms |                                                             60.0 (3.4 ms) |
+| 1,000 × 1,000     | regular-table     |              318 ms |    9 MB |                 23 ms, 19 ms |            23 ms |                    15 ms, 13 ms |               14 ms |                                                             59.5 (8.3 ms) |
+| 1,000 × 1,000     | Canvas (baseline) |              228 ms |   10 MB |                  6 ms, 15 ms |            15 ms |                    15 ms, 15 ms |               16 ms |                                                             60.0 (2.1 ms) |
+| 10,000 × 10,000   | @deephaven/grid   |              289 ms |   12 MB |                  9 ms, 13 ms |            13 ms |                    14 ms, 14 ms |               14 ms |                                                             60.0 (5.4 ms) |
+| 10,000 × 10,000   | AG Grid           |              548 ms |   31 MB |                 39 ms, 25 ms |            21 ms |                  482 ms, 421 ms |              379 ms |                                                            4.4 (240.4 ms) |
+| 10,000 × 10,000   | Glide Data Grid   |              279 ms |   13 MB |                 13 ms, 13 ms |            13 ms |                    14 ms, 13 ms |               15 ms |                                                             60.0 (4.9 ms) |
+| 10,000 × 10,000   | regular-table     |              313 ms |    9 MB |                 35 ms, 29 ms |            25 ms |                    19 ms, 19 ms |               20 ms |                                                            58.4 (10.2 ms) |
+| 10,000 × 10,000   | Canvas (baseline) |              242 ms |   10 MB |                 15 ms, 15 ms |            16 ms |                    15 ms, 16 ms |               16 ms |                                                             60.0 (2.1 ms) |
+| 100,000 × 100,000 | @deephaven/grid   |              279 ms |   12 MB |                  3 ms, 13 ms |            13 ms |                    14 ms, 14 ms |               13 ms |                                                             60.0 (6.0 ms) |
+| 100,000 × 100,000 | AG Grid           |            1,614 ms |  208 MB |                 36 ms, 53 ms |            32 ms |              9,438 ms, 9,273 ms |            9,379 ms |                                                           0.1 (9451.0 ms) |
+| 100,000 × 100,000 | Glide Data Grid   |              296 ms |   27 MB |                 12 ms, 13 ms |            14 ms |                    63 ms, 56 ms |               60 ms |                                                            45.0 (18.7 ms) |
+| 100,000 × 100,000 | regular-table     |              298 ms |    9 MB |                 69 ms, 66 ms |            64 ms |                    65 ms, 62 ms |               62 ms |                                                            29.2 (30.3 ms) |
+| 100,000 × 100,000 | Canvas (baseline) |              232 ms |   10 MB |                  9 ms, 15 ms |            15 ms |                    15 ms, 16 ms |               15 ms |                                                             60.0 (2.0 ms) |
 
-| Grid              | Time to first cells |  JS heap | Last column reached | Wheel FPS      | Rows, columns per wheel step (exact is 10, 1.7) | Jumping FPS    |
-| ----------------- | ------------------: | -------: | ------------------: | -------------- | ----------------------------------------------: | -------------- |
-| @deephaven/grid   |              283 ms |    12 MB |           1,000,000 | 60.0 (2.3 ms)  |                                         10, 1.7 | 60.0 (8.8 ms)  |
-| AG Grid           |           24,711 ms | 1,682 MB |             279,621 | 28.0 (26.8 ms) |                                         10, 1.7 | 2.4 (435.4 ms) |
-| Glide Data Grid   |              659 ms |   179 MB |             279,621 | 60.0 (1.5 ms)  |                                         10, 1.7 | 60.0 (8.1 ms)  |
-| regular-table     |              350 ms |     9 MB |             558,756 | 59.6 (8.7 ms)  |                                         20, 2.6 | 3.4 (299.5 ms) |
-| Canvas (baseline) |              255 ms |     9 MB |           1,000,000 | 60.0 (1.2 ms)  |                                         10, 1.7 | 60.0 (3.8 ms)  |
+Expanding rows is quick in every grid, at any size: @deephaven/grid, Glide Data Grid and the canvas baseline show the new rows by the next frame, AG Grid takes 20 to 50 ms to reload the rows, and regular-table 20 to 70 ms to redraw.
 
-Every grid shows the last row, but only @deephaven/grid reaches the last column. AG Grid takes 25 seconds and 1.7 GB of memory to open, for a `ColDef` per column, then manages 28 FPS on the wheel and 2.4 FPS jumping around. Glide Data Grid opens in under a second and scrolls as fast as the canvas baseline, but needs 179 MB for its columns, and like AG Grid can't scroll past column 279,621. regular-table opens instantly and wheels at 60 FPS, but moves twice as far as it should, takes 300 ms to draw each jump, and its jump to the last cell falls short at column 558,756.
+Expanding columns is where the grids differ. @deephaven/grid only asks the model about the columns in view, so it expands a column by the next frame whether there are 1,000 or 100,000. AG Grid needs a `ColDef` for every column, and replacing them takes about 0.1 s with 1,000 columns, 0.4 s with 10,000, and over 9 seconds with 100,000, when toggling a column every frame drops it to one frame every 9 seconds. Glide Data Grid needs a new `columns` array with every column too, but handles it faster, taking about 60 ms with 100,000 columns. regular-table only asks for the columns in view, but slows down to about 60 ms an expand with 100,000 rows and columns either way.
 
-With 100 and 1,000 rows and columns, the wheel runs out of rows before it stops, so this shows the time to first cells and jumping, as FPS (main thread time per frame):
+Every grid opens in under a second, except AG Grid with 100,000 columns, which takes 1.6 seconds and 208 MB for its column definitions.
 
-| Grid              | 100 × 100: first cells | 100 × 100: jumping | 1,000 × 1,000: first cells | 1,000 × 1,000: jumping |
-| ----------------- | ---------------------: | ------------------ | -------------------------: | ---------------------- |
-| @deephaven/grid   |                 285 ms | 60.0 (6.2 ms)      |                     271 ms | 60.0 (8.3 ms)          |
-| AG Grid           |                 445 ms | 24.6 (40.7 ms)     |                     447 ms | 19.6 (51.2 ms)         |
-| Glide Data Grid   |                 285 ms | 60.0 (4.2 ms)      |                     280 ms | 60.0 (4.4 ms)          |
-| regular-table     |                 328 ms | 53.9 (18.5 ms)     |                     352 ms | 55.5 (18.0 ms)         |
-| Canvas (baseline) |                 237 ms | 60.0 (3.4 ms)      |                     277 ms | 60.0 (3.7 ms)          |
-
-At these sizes every grid opens in under half a second, reaches the last cell, and keeps the wheel at 60 FPS with up to 7 ms of main thread time a frame. Only jumping around separates them, where the DOM based grids, AG Grid and regular-table, can't redraw a whole new screen of cells every frame.
-
-The full results are printed by `SUITE=pivot npm run benchmark`. The 1,000 and 1,000,000 sizes were measured with the first version of the suite, and the 100 size again after fixing how regular-table reports what it shows.
+The full results, with median and 95th percentile frame times, are printed by `SUITE=pivot npm run benchmark`.
 
 ### Running the benchmarks
 
@@ -255,7 +253,7 @@ Then, in another terminal:
 npm run benchmark
 ```
 
-[scripts/benchmark.mjs](scripts/benchmark.mjs) opens each page in headless Chrome with [Playwright](https://playwright.dev/), in a 1800 × 1200 window so every grid is shown in full. It lets the Doom title screen demo play for 8 seconds, or a text demo run for 3 seconds, then counts animation frames for 20 seconds, and prints Markdown tables averaged over 3 runs per page. For the text demos, scrolling and pivots it also reads the main thread's task time from Chrome's `Performance.getMetrics`. The Doom pages take about 8 minutes, the 30 text demo pages about 35 minutes, the 5 scrolling pages about 12 minutes, and the 15 pivot pages about 35 minutes. These environment variables change how it runs:
+[scripts/benchmark.mjs](scripts/benchmark.mjs) opens each page in headless Chrome with [Playwright](https://playwright.dev/), in a 1800 × 1200 window so every grid is shown in full. It lets the Doom title screen demo play for 8 seconds, or a text demo run for 3 seconds, then counts animation frames for 20 seconds, and prints Markdown tables averaged over 3 runs per page. For the text demos, scrolling and pivots it also reads the main thread's task time from Chrome's `Performance.getMetrics`. The Doom pages take about 8 minutes, the 30 text demo pages about 35 minutes, the 5 scrolling pages about 12 minutes, and the 15 pivot pages about 25 minutes. These environment variables change how it runs:
 
 | Variable           | Default                                 | Description                                                                                    |
 | ------------------ | --------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -265,8 +263,8 @@ npm run benchmark
 | `WARMUP_MS`        | `8000`                                  | How long the Doom demo plays before measuring                                                  |
 | `TEXT_WARMUP_MS`   | `3000`                                  | How long a text demo runs before measuring                                                     |
 | `SCROLL_ROWS`      | `1000000000`                            | Rows in the scrolling tables                                                                   |
-| `PIVOT_SIZES`      | `100,1000,1000000`                      | The sizes N of the N × N pivots                                                                |
-| `PIVOT_TIMEOUT_MS` | `120000`                                | How long to wait for a pivot to show its first cells before giving up on it                    |
+| `PIVOT_SIZES`      | `1000,10000,100000`                     | The sizes N of the N × N pivots                                                                |
+| `PIVOT_TIMEOUT_MS` | `120000`                                | How long to wait for a pivot to show its first cells, or to expand, before giving up on it     |
 | `MEASURE_MS`       | `20000`                                 | How long to measure each run                                                                   |
 | `CHANNEL`          | `chrome`                                | Browser to use. `CHANNEL=` uses Playwright's Chromium, after `npx playwright install chromium` |
 | `HEADLESS`         | `1`                                     | `HEADLESS=0` shows the browser window                                                          |

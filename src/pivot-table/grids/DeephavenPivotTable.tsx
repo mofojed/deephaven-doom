@@ -1,61 +1,137 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Grid, GridMetricCalculator, GridModel, GridThemeType } from "@deephaven/grid";
+import {
+  EventHandlerResult,
+  Grid,
+  GridMetricCalculator,
+  GridModel,
+  GridMouseHandler,
+  GridPoint,
+  GridThemeType,
+  ExpandableGridModel,
+} from "@deephaven/grid";
 import {
   COLUMN_WIDTH,
   CORNER_TEXT,
   FONT,
   HEADER_HEIGHT,
+  PivotAxis,
   PivotTableProps,
   ROW_HEADER_WIDTH,
   ROW_HEIGHT,
   TABLE_HEIGHT,
   TABLE_WIDTH,
   cellText,
-  columnHeaderText,
-  rowHeaderText,
+  columnLabel,
+  rowLabel,
+  toggleLabel,
 } from "../PivotData";
 
-/** Column 0 holds the row labels, and floats on the left. Value column c is model column c + 1. */
-class PivotGridModel extends GridModel {
-  constructor(private readonly size: number) {
+/**
+ * Column 0 holds the row labels, and floats on the left. Value column c is model column c + 1. The rows are an
+ * expandable tree, which the grid draws and toggles itself. The grid can't expand columns yet, so the headers show an
+ * arrow and PivotHeaderMouseHandler toggles them.
+ */
+class PivotGridModel extends GridModel implements ExpandableGridModel {
+  constructor(
+    readonly rows: PivotAxis,
+    readonly columns: PivotAxis,
+  ) {
     super();
   }
 
   get rowCount(): number {
-    return this.size;
+    return this.rows.count;
   }
 
   get columnCount(): number {
-    return this.size + 1;
+    return this.columns.count + 1;
   }
 
   get floatingLeftColumnCount(): number {
     return 1;
   }
 
+  readonly hasExpandableRows = true;
+
+  readonly isExpandAllAvailable = false;
+
+  isRowExpandable(row: number): boolean {
+    return this.rows.isExpandable(row);
+  }
+
+  isRowExpanded(row: number): boolean {
+    return this.rows.isExpanded(row);
+  }
+
+  setRowExpanded(row: number, isExpanded: boolean): void {
+    if (this.rows.isExpanded(row) !== isExpanded) {
+      this.rows.toggle(row);
+    }
+  }
+
+  expandAll(): void {}
+
+  collapseAll(): void {}
+
+  depthForRow(row: number): number {
+    return this.rows.depth(row);
+  }
+
   textForCell(column: number, row: number): string {
-    return column === 0 ? rowHeaderText(row) : cellText(row, column - 1);
+    const rowKey = this.rows.keyAt(row);
+    return column === 0 ? rowLabel(rowKey) : cellText(rowKey, this.columns.keyAt(column - 1));
   }
 
   textForColumnHeader(column: number): string {
-    return column === 0 ? CORNER_TEXT : columnHeaderText(column - 1);
+    return column === 0
+      ? CORNER_TEXT
+      : toggleLabel(columnLabel(this.columns.keyAt(column - 1)), this.columns, column - 1);
   }
 
   textAlignForCell(column: number): CanvasTextAlign {
     return column === 0 ? "left" : "right";
   }
+
+  isColumnMovable(): boolean {
+    return false;
+  }
 }
 
-function DeephavenPivotTable({ size, setController }: PivotTableProps) {
+/** Expands or collapses a column when its header is clicked */
+class PivotHeaderMouseHandler extends GridMouseHandler {
+  constructor(private readonly toggleColumn: (column: number) => void) {
+    super(100);
+  }
+
+  onClick({ row, column }: GridPoint, grid: Grid): EventHandlerResult {
+    const modelColumn = column == null ? null : grid.getModelColumn(column);
+    if (row != null || modelColumn == null || modelColumn === 0) {
+      return false;
+    }
+    this.toggleColumn(modelColumn - 1);
+    return true;
+  }
+}
+
+function DeephavenPivotTable({ rows, columns, setController }: PivotTableProps) {
   const gridRef = useRef<Grid>(null);
-  const model = useMemo(() => new PivotGridModel(size), [size]);
+  const model = useMemo(() => new PivotGridModel(rows, columns), [rows, columns]);
   const metricCalculator = useMemo(
     () =>
       new GridMetricCalculator({
         userColumnWidths: new Map([[0, ROW_HEADER_WIDTH]]),
       }),
-    []
+    [],
   );
+
+  const mouseHandlers = useMemo(() => {
+    const toggleColumn = (column: number) => {
+      if (columns.toggle(column)) {
+        gridRef.current?.forceUpdate();
+      }
+    };
+    return [new PivotHeaderMouseHandler(toggleColumn)];
+  }, [columns]);
 
   useEffect(() => {
     setController({
@@ -81,9 +157,17 @@ function DeephavenPivotTable({ size, setController }: PivotTableProps) {
           right: metrics.rightVisible - 1,
         };
       },
+      toggleRow(row) {
+        gridRef.current?.toggleRowExpanded(row);
+      },
+      toggleColumn(column) {
+        if (columns.toggle(column)) {
+          gridRef.current?.forceUpdate();
+        }
+      },
     });
     return () => setController(null);
-  }, [setController]);
+  }, [columns, setController]);
 
   const theme = useMemo(
     (): Partial<GridThemeType> => ({
@@ -95,12 +179,18 @@ function DeephavenPivotTable({ size, setController }: PivotTableProps) {
       rowHeaderWidth: 0,
       font: FONT,
     }),
-    []
+    [],
   );
 
   return (
     <div style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT, position: "relative" }}>
-      <Grid ref={gridRef} model={model} metricCalculator={metricCalculator} theme={theme} />
+      <Grid
+        ref={gridRef}
+        model={model}
+        metricCalculator={metricCalculator}
+        mouseHandlers={mouseHandlers}
+        theme={theme}
+      />
     </div>
   );
 }

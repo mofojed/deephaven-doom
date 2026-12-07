@@ -50,14 +50,17 @@ const SCROLL_GRIDS = [
   { id: "canvas", name: "Canvas (baseline)" },
 ];
 
-// The pivot pages in src/pivot-table, at #/pivot/<grid>?n=<size>, with size rows and size columns
-const PIVOT_SIZES = (process.env.PIVOT_SIZES ?? "100,1000,1000000").split(",").map(Number);
+// The pivot pages in src/pivot-table, at #/pivot/<grid>?n=<size>, with size rows and size columns before expanding
+const PIVOT_SIZES = (process.env.PIVOT_SIZES ?? "1000,10000,100000").split(",").map(Number);
+// Expanding a row or column of a pivot shows this many more
+const PIVOT_CHILDREN = 10;
 const PIVOT_GRIDS = SCROLL_GRIDS;
-// How long to wait for a pivot to show its first cells before giving up on it
+// How long to wait for a pivot to show its first cells, or to expand, before giving up on it
 const PIVOT_TIMEOUT_MS = Number(process.env.PIVOT_TIMEOUT_MS ?? 120000);
 
 const ROW_HEIGHT = 20;
-const PIVOT_COLUMN_WIDTH = 120;
+// A frame that comes within this long of the last one is on time, so the page isn't busy
+const ON_TIME_FRAME_MS = 25;
 // One notch of a mouse wheel is usually 100 to 120 px, so this is a quick spin
 const WHEEL_DELTA = 200;
 const WHEEL_INTERVAL_MS = 16;
@@ -72,9 +75,10 @@ function average(values) {
 
 /**
  * Counts animation frames for `ms`, and the main thread's task time: script, style, layout and paint, but not GPU work.
- * With `jump: "row"`, scrolls the big table to a random row on every frame, and with `jump: "cell"`, the pivot to a random cell.
+ * With `jump`, scrolls the big table to a random row on every frame. With `toggle`, a visible range of the pivot,
+ * expands or collapses a random row and column in that range on every frame.
  */
-async function measureFrames(page, ms, { jump = null } = {}) {
+async function measureFrames(page, ms, { jump = false, toggle = null } = {}) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");
   const taskSeconds = async () => {
@@ -83,17 +87,19 @@ async function measureFrames(page, ms, { jump = null } = {}) {
   };
   const startTask = await taskSeconds();
   const frames = await page.evaluate(
-    ({ ms, jump }) =>
+    ({ ms, jump, toggle }) =>
       new Promise((resolve) => {
         const times = [];
         const tick = (time) => {
           times.push(time);
           if (time - times[0] < ms) {
-            if (jump === "row") {
+            if (jump) {
               window.bigTable.scrollToRow(Math.floor(Math.random() * window.bigTable.rowCount));
-            } else if (jump === "cell") {
-              const { size } = window.pivotTable;
-              window.pivotTable.scrollToCell(Math.floor(Math.random() * size), Math.floor(Math.random() * size));
+            }
+            if (toggle != null) {
+              const { top, bottom, left, right } = toggle;
+              window.pivotTable.toggleRow(top + Math.floor(Math.random() * (bottom - top + 1)));
+              window.pivotTable.toggleColumn(left + Math.floor(Math.random() * (right - left + 1)));
             }
             requestAnimationFrame(tick);
           } else {
@@ -102,7 +108,7 @@ async function measureFrames(page, ms, { jump = null } = {}) {
         };
         requestAnimationFrame(tick);
       }),
-    { ms, jump }
+    { ms, jump, toggle }
   );
   const busyMs = ((await taskSeconds()) - startTask) * 1000;
   await cdp.detach();
@@ -161,7 +167,7 @@ async function measureScroll(browser, gridId) {
     await page.waitForTimeout(500);
     const wheelRows = (await visibleRows(page)).top - wheelStartTop;
 
-    const jump = await measureFrames(page, MEASURE_MS, { jump: "row" });
+    const jump = await measureFrames(page, MEASURE_MS, { jump: true });
 
     // Jump to rows spread through the table, and see how far from each the grid lands
     const errors = [];
@@ -189,40 +195,63 @@ async function measureScroll(browser, gridId) {
   }
 }
 
-/**
- * Spins the mouse wheel over the middle of the page's grid while counting frames, alternating down and right steps,
- * and returns how many of each it took
- */
-async function measureWheel(page, delta) {
-  const center = await page.evaluate(() => {
-    const rect = document.querySelector(".text-demo-page > :last-child").getBoundingClientRect();
-    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-  });
-  await page.mouse.move(center.x, center.y);
-  let downSteps = 0;
-  let rightSteps = 0;
-  let measuring = true;
-  const frames = measureFrames(page, MEASURE_MS).finally(() => {
-    measuring = false;
-  });
-  while (measuring) {
-    if (downSteps <= rightSteps) {
-      await page.mouse.wheel(0, delta);
-      downSteps += 1;
-    } else {
-      await page.mouse.wheel(delta, 0);
-      rightSteps += 1;
-    }
-    await page.waitForTimeout(WHEEL_INTERVAL_MS);
-  }
-  return { ...(await frames), downSteps, rightSteps };
-}
-
 const visibleRange = (page) => page.evaluate(() => window.pivotTable?.visibleRange());
 
 /**
- * Loads a size × size pivot, scrolls it down and right with the mouse wheel, then jumps to random cells, then checks whether
- * the last cell can be reached. Returns `{ failed }` if the pivot doesn't show any cells in time.
+ * Expands or collapses a row or column of the pivot, the way clicking it does, and times how long until the grid has
+ * finished: the first frame after which two frames in a row come on time. Returns null if it doesn't finish in time.
+ */
+async function timeToggle(page, axis, index) {
+  return page.evaluate(
+    ({ axis, index, timeoutMs, onTimeMs }) =>
+      new Promise((resolve) => {
+        const start = performance.now();
+        if (axis === "row") {
+          window.pivotTable.toggleRow(index);
+        } else {
+          window.pivotTable.toggleColumn(index);
+        }
+        const frames = [];
+        const tick = () => {
+          const now = performance.now();
+          frames.push(now);
+          const n = frames.length;
+          if (n >= 3 && frames[n - 1] - frames[n - 2] < onTimeMs && frames[n - 2] - frames[n - 3] < onTimeMs) {
+            resolve(frames[n - 3] - start);
+          } else if (now - start > timeoutMs) {
+            resolve(null);
+          } else {
+            requestAnimationFrame(tick);
+          }
+        };
+        requestAnimationFrame(tick);
+      }),
+    { axis, index, timeoutMs: PIVOT_TIMEOUT_MS, onTimeMs: ON_TIME_FRAME_MS }
+  );
+}
+
+/** Expands an item, then its first child, then collapses the item, and checks the count after each */
+async function timeExpansion(page, axis, index, size) {
+  const count = () => page.evaluate((axis) => window.pivotTable[axis === "row" ? "rows" : "columns"].count, axis);
+  const expand = await timeToggle(page, axis, index);
+  const expandOk = (await count()) === size + PIVOT_CHILDREN;
+  await page.waitForTimeout(300);
+  const expandChild = await timeToggle(page, axis, index + 1);
+  const expandChildOk = (await count()) === size + 2 * PIVOT_CHILDREN;
+  await page.waitForTimeout(300);
+  const collapse = await timeToggle(page, axis, index);
+  const collapseOk = (await count()) === size;
+  await page.waitForTimeout(300);
+  if (!expandOk || !expandChildOk || !collapseOk) {
+    console.error(`Warning: expanding ${axis} ${index} gave the wrong ${axis} count`);
+  }
+  return { expand, expandChild, collapse };
+}
+
+/**
+ * Loads a size × size pivot and scrolls to the middle. Times expanding a row, then its first child, then collapsing
+ * the row, and the same for a column. Then toggles a random row and column in view on every frame.
+ * Returns `{ failed }` if the pivot doesn't show any cells in time.
  */
 async function measurePivot(browser, gridId, size) {
   const page = await browser.newPage({ viewport: { width: 1800, height: 1200 } });
@@ -238,31 +267,16 @@ async function measurePivot(browser, gridId, size) {
     await page.waitForTimeout(1000);
     const heapMB = await page.evaluate(() => performance.memory.usedJSHeapSize / 1e6);
 
-    const wheelStart = await visibleRange(page);
-    const wheel = await measureWheel(page, WHEEL_DELTA);
-    await page.waitForTimeout(500);
-    const wheelEnd = await visibleRange(page);
+    const middle = Math.floor(size / 2);
+    await page.evaluate((middle) => window.pivotTable.scrollToCell(middle, middle), middle);
+    await page.waitForTimeout(1000);
+    const { top, left } = await visibleRange(page);
+    const row = await timeExpansion(page, "row", top, size);
+    const column = await timeExpansion(page, "column", left, size);
 
-    const jump = await measureFrames(page, MEASURE_MS, { jump: "cell" });
+    const toggle = await measureFrames(page, MEASURE_MS, { toggle: await visibleRange(page) });
 
-    await page.evaluate((last) => window.pivotTable.scrollToCell(last, last), size - 1);
-    await page.waitForTimeout(500);
-    const end = await visibleRange(page);
-
-    return {
-      failed: false,
-      readyMs,
-      heapMB,
-      wheel: {
-        ...wheel,
-        // Small pivots run out of rows or columns before the wheel stops, which makes the steps look short
-        rowsPerStep: wheelEnd.bottom >= size - 1 ? null : (wheelEnd.top - wheelStart.top) / wheel.downSteps,
-        columnsPerStep: wheelEnd.right >= size - 1 ? null : (wheelEnd.left - wheelStart.left) / wheel.rightSteps,
-      },
-      jump,
-      lastRow: end.bottom,
-      lastColumn: end.right,
-    };
+    return { failed: false, readyMs, heapMB, row, column, toggle };
   } finally {
     await page.close();
   }
@@ -412,40 +426,26 @@ if (SUITE === "all" || SUITE === "pivot") {
       results.push({ size, grid, ...(await measureRuns(label, () => measurePivot(browser, grid.id, size))) });
     }
   }
-  const expectedRows = WHEEL_DELTA / ROW_HEIGHT;
-  const expectedColumns = WHEEL_DELTA / PIVOT_COLUMN_WIDTH;
   const fmt = (value) => Math.round(value).toLocaleString("en-US");
+  const ms = (value) => (value == null ? "Timed out" : `${fmt(value)} ms`);
 
-  output.push("### Pivot tables: loading and reaching the last cell", "");
-  output.push("| Size | Grid | Time to first cells | JS heap | Last row reached | Last column reached |");
-  output.push("| --- | --- | ---: | ---: | ---: | ---: |");
-  for (const { size, grid, failed, readyMs, heapMB, lastRow, lastColumn } of results) {
+  output.push("### Pivot tables: expanding and collapsing", "");
+  output.push(
+    "| Size | Grid | Time to first cells | JS heap | Expand a row, then its child | Collapse the row | Expand a column, then its child | Collapse the column | Toggling a row and a column every frame: FPS (main thread time per frame) |"
+  );
+  output.push("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+  for (const { size, grid, failed, readyMs, heapMB, row, column, toggle } of results) {
     const name = `${fmt(size)} × ${fmt(size)}`;
     if (failed) {
-      output.push(`| ${name} | ${grid.name} | Didn't load in ${PIVOT_TIMEOUT_MS / 1000} s | | | |`);
+      output.push(`| ${name} | ${grid.name} | Didn't load in ${PIVOT_TIMEOUT_MS / 1000} s | | | | | | |`);
       continue;
     }
     output.push(
-      `| ${name} | ${grid.name} | ${fmt(readyMs)} ms | ${fmt(heapMB)} MB | ${fmt(lastRow + 1)} | ${fmt(lastColumn + 1)} |`
-    );
-  }
-  output.push("");
-
-  output.push("### Pivot tables: scrolling", "");
-  output.push(
-    `| Size | Grid | Wheel FPS | Wheel main thread time per frame | Rows, columns per wheel step (exact is ${expectedRows}, ${expectedColumns.toFixed(1)}) | Random jump FPS | Jump main thread time per frame |`
-  );
-  output.push("| --- | --- | ---: | ---: | ---: | ---: | ---: |");
-  for (const { size, grid, failed, wheel, jump } of results) {
-    if (failed) {
-      continue;
-    }
-    output.push(
-      `| ${fmt(size)} × ${fmt(size)} | ${grid.name} | ${wheel.fps.toFixed(1)} | ${wheel.busy.toFixed(1)} ms | ${
-        wheel.rowsPerStep == null ? "–" : fmt(wheel.rowsPerStep)
-      }, ${wheel.columnsPerStep == null ? "–" : wheel.columnsPerStep.toFixed(1)} | ${jump.fps.toFixed(1)} | ${jump.busy.toFixed(
+      `| ${name} | ${grid.name} | ${ms(readyMs)} | ${fmt(heapMB)} MB | ${ms(row.expand)}, ${ms(row.expandChild)} | ${ms(
+        row.collapse
+      )} | ${ms(column.expand)}, ${ms(column.expandChild)} | ${ms(column.collapse)} | ${toggle.fps.toFixed(
         1
-      )} ms |`
+      )} (${toggle.busy.toFixed(1)} ms) |`
     );
   }
   output.push("");

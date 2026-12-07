@@ -1,6 +1,6 @@
-import { ComponentType, useCallback, useRef } from "react";
+import { ComponentType, useCallback, useMemo, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { DEFAULT_PIVOT_SIZE, PIVOT_SIZES, PivotController, PivotTableProps } from "./PivotData";
+import { CHILD_COUNT, DEFAULT_PIVOT_SIZE, PIVOT_SIZES, PivotAxis, PivotController, PivotTableProps } from "./PivotData";
 import AgGridPivotTable from "./grids/AgGridPivotTable";
 import CanvasPivotTable from "./grids/CanvasPivotTable";
 import DeephavenPivotTable from "./grids/DeephavenPivotTable";
@@ -11,7 +11,7 @@ import "../text-demos/TextDemoPage.css";
 declare global {
   interface Window {
     /** Lets scripts/benchmark.mjs drive the pivot */
-    pivotTable?: PivotController & { size: number };
+    pivotTable?: PivotController & { size: number; rows: PivotAxis; columns: PivotAxis };
   }
 }
 
@@ -29,13 +29,16 @@ function PivotTablePage() {
   const size = Number(searchParams.get("n") ?? DEFAULT_PIVOT_SIZE);
   const grid = GRIDS.find(({ id }) => id === gridId);
   const controllerRef = useRef<PivotController | null>(null);
+  // Start with everything collapsed for each grid and size
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const axes = useMemo(() => ({ rows: new PivotAxis(size), columns: new PivotAxis(size) }), [gridId, size]);
 
   const setController = useCallback(
     (controller: PivotController | null) => {
       controllerRef.current = controller;
-      window.pivotTable = controller == null ? undefined : { ...controller, size };
+      window.pivotTable = controller == null ? undefined : { ...controller, size, ...axes };
     },
-    [size]
+    [size, axes],
   );
 
   const randomIndex = () => Math.floor(Math.random() * size);
@@ -61,8 +64,9 @@ function PivotTablePage() {
       </nav>
       <p className="text-demo-description">
         A pivot of the quantity {size.toLocaleString()} accounts traded in each of {size.toLocaleString()} products,
-        with {(size * size).toLocaleString()} cells, each computed from its row and column when the grid asks for it.
-        Scroll with the mouse wheel (Shift for sideways) or the scroll bars, or
+        each cell computed from its row and column when the grid asks for it. Click an account or a product header to
+        expand it into {CHILD_COUNT} more, and those into {CHILD_COUNT} more again. Scroll with the mouse wheel (Shift
+        for sideways) or the scroll bars, or
         <button type="button" onClick={() => controllerRef.current?.scrollToCell(randomIndex(), randomIndex())}>
           Jump to a random cell
         </button>
@@ -72,7 +76,7 @@ function PivotTablePage() {
       </p>
       {Grid ? (
         // Start fresh when the grid or size changes
-        <Grid key={`${gridId}/${size}`} size={size} setController={setController} />
+        <Grid key={`${gridId}/${size}`} rows={axes.rows} columns={axes.columns} setController={setController} />
       ) : (
         <p>Unknown grid. Pick one above.</p>
       )}
