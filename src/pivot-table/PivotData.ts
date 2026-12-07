@@ -165,6 +165,35 @@ export class PivotAxis {
     return keyDepth(this.keyAt(index));
   }
 
+  /**
+   * The first and last index showing the item at an index, or its ancestor at a shallower level, and everything
+   * expanded under it. The level must be no deeper than the item's.
+   */
+  subtreeRange(index: number, level: number): [number, number] {
+    const k = this.groupAtOrBefore(index);
+    if (k < 0) {
+      return [index, index];
+    }
+    const start = this.tops[k] + this.extraBefore[k];
+    const groupSize = this.groupSize(k);
+    if (index - start >= groupSize) {
+      return [index, index];
+    }
+    if (level === 0) {
+      return [start, start + groupSize - 1];
+    }
+    const mask = this.childMasks[k];
+    let childStart = start + 1;
+    for (let child = 0; child < CHILD_COUNT; child += 1) {
+      const size = (mask & (1 << child)) !== 0 ? 1 + CHILD_COUNT : 1;
+      if (index < childStart + size) {
+        return level === 1 ? [childStart, childStart + size - 1] : [index, index];
+      }
+      childStart += size;
+    }
+    throw new Error(`No item at ${index}`);
+  }
+
   isExpandable(index: number): boolean {
     return this.depth(index) < MAX_DEPTH;
   }
