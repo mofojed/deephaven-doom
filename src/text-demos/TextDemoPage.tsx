@@ -61,7 +61,7 @@ function TextDemoView({ demo, grid }: { demo: TextDemo; grid: TextGrid }) {
       <p className="text-demo-description">
         {demo.description}
         {demo.id.startsWith("doom") && (
-          <button type="button" onClick={handleMuteClick} aria-pressed={isMuted}>
+          <button type="button" className="doom-mute" onClick={handleMuteClick} aria-pressed={isMuted}>
             {isMuted ? "🔇 Unmute" : "🔊 Mute"}
           </button>
         )}

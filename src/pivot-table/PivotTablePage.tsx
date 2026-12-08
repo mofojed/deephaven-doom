@@ -7,6 +7,7 @@ import DeephavenPivotTable from "./grids/DeephavenPivotTable";
 import GlidePivotTable from "./grids/GlidePivotTable";
 import RegularTablePivotTable from "./grids/RegularTablePivotTable";
 import "../text-demos/TextDemoPage.css";
+import "../grid-theme.css";
 
 declare global {
   interface Window {

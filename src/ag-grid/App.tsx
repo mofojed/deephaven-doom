@@ -82,7 +82,8 @@ function App() {
       <div
         style={{
           width: width * pixelSize + headerSize,
-          height: height * pixelSize + headerSize,
+          // Room for AG Grid's 1px borders, so every row fits without a scroll bar
+          height: height * pixelSize + headerSize + 2,
           position: "relative",
         }}
       >
@@ -91,6 +92,7 @@ function App() {
           rowData={rowData}
           columnDefs={colDefs}
           rowHeight={pixelSize}
+          headerHeight={headerSize}
         />
       </div>
     </>

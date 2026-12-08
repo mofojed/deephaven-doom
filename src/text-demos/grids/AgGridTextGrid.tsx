@@ -60,7 +60,8 @@ function AgGridTextGrid({ frame, setRenderer }: TextGridProps) {
       <style>{styles}</style>
       <div
         className="text-grid-ag"
-        style={{ width: columns * CELL_WIDTH, height: rows * CELL_HEIGHT }}
+        // headerHeight={0} still leaves a 1px header, so make room for it to fit every row without scroll bars
+        style={{ width: columns * CELL_WIDTH, height: rows * CELL_HEIGHT + 1 }}
       >
         <AgGridReact
           ref={gridRef}
@@ -68,6 +69,8 @@ function AgGridTextGrid({ frame, setRenderer }: TextGridProps) {
           columnDefs={colDefs}
           rowHeight={CELL_HEIGHT}
           headerHeight={0}
+          // The columns fit exactly, so never show a horizontal scroll bar
+          suppressHorizontalScroll
           suppressCellFocus
         />
       </div>

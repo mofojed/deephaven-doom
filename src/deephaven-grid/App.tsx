@@ -58,7 +58,7 @@ function App() {
 
   return (
     <>
-      <div className="doom-toolbar">
+      <div className="doom-toolbar doom-mute">
         <button type="button" onClick={handleMuteClick} aria-pressed={isMuted}>
           {isMuted ? "🔇 Unmute" : "🔊 Mute"}
         </button>

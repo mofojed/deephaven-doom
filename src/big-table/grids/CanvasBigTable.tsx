@@ -9,8 +9,16 @@ import {
   TABLE_WIDTH,
   cellText,
 } from "../BigTableData";
+import {
+  GRID_BACKGROUND,
+  GRID_BORDER,
+  GRID_FRAME_CLASS,
+  GRID_HEADER_BACKGROUND,
+  GRID_HEADER_FONT,
+  GRID_PADDING as PADDING,
+  GRID_TEXT,
+} from "../../grid-theme";
 
-const PADDING = 6;
 const BODY_HEIGHT = TABLE_HEIGHT - HEADER_HEIGHT;
 
 /** Not a grid: the least a table needs to scroll, drawing only the visible rows on a canvas */
@@ -30,7 +38,7 @@ function CanvasBigTable({ rowCount, setController }: BigTableProps) {
 
     const draw = () => {
       animationFrameId = null;
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = GRID_BACKGROUND;
       ctx.fillRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
       ctx.font = FONT;
       ctx.textBaseline = "middle";
@@ -42,11 +50,9 @@ function CanvasBigTable({ rowCount, setController }: BigTableProps) {
       ctx.rect(0, HEADER_HEIGHT, TABLE_WIDTH, BODY_HEIGHT);
       ctx.clip();
       for (let r = firstRow, y = HEADER_HEIGHT - offset; y < TABLE_HEIGHT && r < rowCount; r += 1, y += ROW_HEIGHT) {
-        if (r % 2 === 1) {
-          ctx.fillStyle = "#f4f6f8";
-          ctx.fillRect(0, y, TABLE_WIDTH, ROW_HEIGHT);
-        }
-        ctx.fillStyle = "#222222";
+        ctx.fillStyle = GRID_BORDER;
+        ctx.fillRect(0, y + ROW_HEIGHT - 1, TABLE_WIDTH, 1);
+        ctx.fillStyle = GRID_TEXT;
         let x = 0;
         for (let c = 0; c < COLUMNS.length; c += 1) {
           const { width, align } = COLUMNS[c];
@@ -57,14 +63,20 @@ function CanvasBigTable({ rowCount, setController }: BigTableProps) {
       }
       ctx.restore();
 
-      ctx.fillStyle = "#e8ebef";
+      ctx.fillStyle = GRID_HEADER_BACKGROUND;
       ctx.fillRect(0, 0, TABLE_WIDTH, HEADER_HEIGHT);
-      ctx.fillStyle = "#222222";
+      ctx.fillStyle = GRID_BORDER;
+      ctx.fillRect(0, HEADER_HEIGHT - 1, TABLE_WIDTH, 1);
+      ctx.font = GRID_HEADER_FONT;
       let x = 0;
       for (const { name, width, align } of COLUMNS) {
+        ctx.fillStyle = GRID_TEXT;
         ctx.textAlign = align;
         ctx.fillText(name, align === "right" ? x + width - PADDING : x + PADDING, HEADER_HEIGHT / 2);
         x += width;
+        // A short line between the headers, like AG Grid's resize handles
+        ctx.fillStyle = GRID_BORDER;
+        ctx.fillRect(x - 1, HEADER_HEIGHT / 2 - 4, 2, 8);
       }
     };
 
@@ -99,7 +111,11 @@ function CanvasBigTable({ rowCount, setController }: BigTableProps) {
     };
   }, [rowCount, setController]);
 
-  return <canvas ref={canvasRef} width={TABLE_WIDTH} height={TABLE_HEIGHT} />;
+  return (
+    <div className={GRID_FRAME_CLASS} style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}>
+      <canvas ref={canvasRef} width={TABLE_WIDTH} height={TABLE_HEIGHT} style={{ display: "block" }} />
+    </div>
+  );
 }
 
 export default CanvasBigTable;

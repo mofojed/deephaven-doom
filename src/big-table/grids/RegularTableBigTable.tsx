@@ -3,6 +3,7 @@ import "regular-table";
 import { RegularTableElement } from "regular-table";
 import "regular-table/dist/css/material.css";
 import { BigTableProps, COLUMNS, TABLE_HEIGHT, TABLE_WIDTH, cellText } from "../BigTableData";
+import { GRID_FRAME_CLASS } from "../../grid-theme";
 
 const COLUMN_HEADERS = COLUMNS.map(({ name }) => [name]);
 
@@ -33,6 +34,15 @@ function RegularTableBigTable({ rowCount, setController }: BigTableProps) {
           data,
         });
       });
+      // Align each column like the other grids, numbers on the right
+      table.addStyleListener(() => {
+        for (const cell of table.querySelectorAll<HTMLTableCellElement>("td, thead th")) {
+          const x = table.getMeta(cell)?.x;
+          if (x != null) {
+            cell.style.textAlign = COLUMNS[x].align;
+          }
+        }
+      });
       table.draw();
     },
     [rowCount]
@@ -49,7 +59,7 @@ function RegularTableBigTable({ rowCount, setController }: BigTableProps) {
   }, [rowCount, setController]);
 
   return (
-    <div style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT, position: "relative" }}>
+    <div className={GRID_FRAME_CLASS} style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT, position: "relative" }}>
       <regular-table ref={setTable} />
     </div>
   );

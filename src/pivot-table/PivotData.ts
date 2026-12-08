@@ -12,7 +12,7 @@ export const ROW_HEADER_WIDTH = 200;
 export const COLUMN_WIDTH = 150;
 export const TABLE_WIDTH = 1400;
 export const TABLE_HEIGHT = 900;
-export const FONT = "12px Arial, sans-serif";
+export { GRID_FONT as FONT } from "../grid-theme";
 
 /** The header above the row labels */
 export const CORNER_TEXT = "Account / Product";

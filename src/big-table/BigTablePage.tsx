@@ -7,6 +7,7 @@ import DeephavenBigTable from "./grids/DeephavenBigTable";
 import GlideBigTable from "./grids/GlideBigTable";
 import RegularTableBigTable from "./grids/RegularTableBigTable";
 import "../text-demos/TextDemoPage.css";
+import "../grid-theme.css";
 
 declare global {
   interface Window {

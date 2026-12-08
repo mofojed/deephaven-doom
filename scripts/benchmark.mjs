@@ -3,7 +3,7 @@
 // Each page loads and warms up, then animation frames are counted for MEASURE_MS.
 import { chromium } from "playwright";
 
-const BASE_URL = process.env.BASE_URL ?? "http://localhost:4173/deephaven-doom/";
+const BASE_URL = process.env.BASE_URL ?? "http://localhost:4173/deephaven-doom/bench.html";
 const WARMUP_MS = Number(process.env.WARMUP_MS ?? 8000);
 const TEXT_WARMUP_MS = Number(process.env.TEXT_WARMUP_MS ?? 3000);
 const MEASURE_MS = Number(process.env.MEASURE_MS ?? 20000);

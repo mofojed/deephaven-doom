@@ -6,7 +6,6 @@ import {
   GridColumn,
   Item,
   Rectangle,
-  Theme,
 } from "@glideapps/glide-data-grid";
 import "@glideapps/glide-data-grid/dist/index.css";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -19,6 +18,7 @@ import {
   TABLE_WIDTH,
   cellText,
 } from "../BigTableData";
+import { GLIDE_GRID_THEME, GRID_FRAME_CLASS } from "../../grid-theme";
 
 function GlideBigTable({ rowCount, setController }: BigTableProps) {
   const gridRef = useRef<DataEditorRef>(null);
@@ -67,10 +67,8 @@ function GlideBigTable({ rowCount, setController }: BigTableProps) {
     return () => setController(null);
   }, [rowCount, setController]);
 
-  const theme: Partial<Theme> = useMemo(() => ({ baseFontStyle: "12px" }), []);
-
   return (
-    <div ref={containerRef} style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}>
+    <div ref={containerRef} className={GRID_FRAME_CLASS} style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}>
       <DataEditor
         ref={gridRef}
         getCellContent={getCellContent}
@@ -78,7 +76,8 @@ function GlideBigTable({ rowCount, setController }: BigTableProps) {
         rows={rowCount}
         rowHeight={ROW_HEIGHT}
         headerHeight={HEADER_HEIGHT}
-        theme={theme}
+        theme={GLIDE_GRID_THEME}
+        verticalBorder={false}
         onVisibleRegionChanged={onVisibleRegionChanged}
         width={TABLE_WIDTH}
         height={TABLE_HEIGHT}

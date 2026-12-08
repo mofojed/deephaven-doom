@@ -123,6 +123,7 @@ function App() {
         experimental={experimentalOptions}
         columns={columns}
         rowHeight={pixelSize}
+        headerHeight={headerSize}
         rows={height}
         ref={gridRef}
       />
