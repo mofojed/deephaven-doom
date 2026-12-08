@@ -51,7 +51,7 @@ const SCROLL_GRIDS = [
 ];
 
 // The pivot pages in src/pivot-table, at #/pivot/<grid>?n=<size>, with size rows and size columns before expanding
-const PIVOT_SIZES = (process.env.PIVOT_SIZES ?? "1000,10000,100000").split(",").map(Number);
+const PIVOT_SIZES = (process.env.PIVOT_SIZES ?? "1000,10000,100000,1000000").split(",").map(Number);
 // Expanding a row or column of a pivot shows this many more
 const PIVOT_CHILDREN = 10;
 const PIVOT_GRIDS = SCROLL_GRIDS;
@@ -230,10 +230,16 @@ async function timeToggle(page, axis, index) {
   );
 }
 
-/** Expands an item, then its first child, then collapses the item, and checks the count after each */
+/**
+ * Expands an item, then its first child, then collapses the item, and checks the count after each. If expanding times
+ * out, skips the rest, since a grid that slow can take many minutes more for each.
+ */
 async function timeExpansion(page, axis, index, size) {
   const count = () => page.evaluate((axis) => window.pivotTable[axis === "row" ? "rows" : "columns"].count, axis);
   const expand = await timeToggle(page, axis, index);
+  if (expand == null) {
+    return { expand, expandChild: null, collapse: null };
+  }
   const expandOk = (await count()) === size + PIVOT_CHILDREN;
   await page.waitForTimeout(300);
   const expandChild = await timeToggle(page, axis, index + 1);
@@ -274,7 +280,8 @@ async function measurePivot(browser, gridId, size) {
     const row = await timeExpansion(page, "row", top, size);
     const column = await timeExpansion(page, "column", left, size);
 
-    const toggle = await measureFrames(page, MEASURE_MS, { toggle: await visibleRange(page) });
+    const timedOut = [row, column].some(({ expand }) => expand == null);
+    const toggle = timedOut ? null : await measureFrames(page, MEASURE_MS, { toggle: await visibleRange(page) });
 
     return { failed: false, readyMs, heapMB, row, column, toggle };
   } finally {
@@ -427,7 +434,9 @@ if (SUITE === "all" || SUITE === "pivot") {
     }
   }
   const fmt = (value) => Math.round(value).toLocaleString("en-US");
-  const ms = (value) => (value == null ? "Timed out" : `${fmt(value)} ms`);
+  const ms = (value) => (value == null ? `Over ${PIVOT_TIMEOUT_MS / 1000} s` : `${fmt(value)} ms`);
+  // Once expanding times out, the rest of the toggles are skipped
+  const skipped = (expand, value) => (expand == null ? "Skipped" : ms(value));
 
   output.push("### Pivot tables: expanding and collapsing", "");
   output.push(
@@ -441,11 +450,13 @@ if (SUITE === "all" || SUITE === "pivot") {
       continue;
     }
     output.push(
-      `| ${name} | ${grid.name} | ${ms(readyMs)} | ${fmt(heapMB)} MB | ${ms(row.expand)}, ${ms(row.expandChild)} | ${ms(
+      `| ${name} | ${grid.name} | ${ms(readyMs)} | ${fmt(heapMB)} MB | ${ms(row.expand)}, ${skipped(row.expand, row.expandChild)} | ${skipped(
+        row.expand,
         row.collapse
-      )} | ${ms(column.expand)}, ${ms(column.expandChild)} | ${ms(column.collapse)} | ${toggle.fps.toFixed(
-        1
-      )} (${toggle.busy.toFixed(1)} ms) |`
+      )} | ${ms(column.expand)}, ${skipped(column.expand, column.expandChild)} | ${skipped(
+        column.expand,
+        column.collapse
+      )} | ${toggle == null ? "Skipped" : `${toggle.fps.toFixed(1)} (${toggle.busy.toFixed(1)} ms)`} |`
     );
   }
   output.push("");

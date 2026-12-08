@@ -1,5 +1,5 @@
 /** The pivot sizes to compare: N top-level rows by N top-level columns, before anything is expanded */
-export const PIVOT_SIZES = [1_000, 10_000, 100_000];
+export const PIVOT_SIZES = [1_000, 10_000, 100_000, 1_000_000];
 export const DEFAULT_PIVOT_SIZE = 1_000;
 /** Expanding a row or column shows this many more under it */
 export const CHILD_COUNT = 10;
