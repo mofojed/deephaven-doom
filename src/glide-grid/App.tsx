@@ -78,12 +78,13 @@ function App() {
         }
       });
       doom.start();
-      window.addEventListener("keydown", doom.keyDown);
-      window.addEventListener("keyup", doom.keyUp);
+      // In the capture phase, since once the grid has focus it stops keys from bubbling up to the window
+      window.addEventListener("keydown", doom.keyDown, true);
+      window.addEventListener("keyup", doom.keyUp, true);
       return () => {
         doom.stop();
-        window.removeEventListener("keydown", doom.keyDown);
-        window.removeEventListener("keyup", doom.keyUp);
+        window.removeEventListener("keydown", doom.keyDown, true);
+        window.removeEventListener("keyup", doom.keyUp, true);
       };
     },
     [gridData]
