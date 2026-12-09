@@ -23,7 +23,7 @@ Notes for working on the grid benchmarks. [README.md](README.md) describes the p
 - `npx tsc --noEmit -p .` and `npm run lint` check the code. There are no unit tests.
 - Benchmark and screenshot against a production build, since React's development build is much slower: `npm run build`, then `npm run preview -- --strictPort` (port 4173), then `npm run benchmark`.
 - Check rendering by taking Playwright screenshots of each page in headless Chrome (`chromium.launch({ channel: "chrome" })`). Run throwaway scripts from inside the repo, e.g. `node --input-type=module -e '...'`, so `playwright` resolves from `node_modules`, and delete them afterwards.
-- Full runs are slow: about 8 minutes for `doom`, 35 for `text`, 12 for `scroll` and 90 for `pivot` (an hour of that is the 1,000,000 size, mostly AG Grid, whose column expand freezes the page for about 10 minutes; use `PIVOT_SIZES` to leave it out). Use `RUNS=1 MEASURE_MS=2000` for a quick check. Don't run other heavy work while a benchmark runs, and update the README tables only from full runs, saying what was measured.
+- Full runs take about 80 minutes: about 8 minutes for `doom`, 35 for `text`, 12 for `scroll` and 25 for `pivot` (most of that the 1,000,000 size; use `PIVOT_SIZES` to leave it out). Use `RUNS=1 MEASURE_MS=2000` for a quick check. Don't run other heavy work while a benchmark runs, and update the README tables only from full runs, saying what was measured.
 - The README is formatted with Prettier: `npx prettier@3 --write README.md`.
 
 ## Measuring fairly

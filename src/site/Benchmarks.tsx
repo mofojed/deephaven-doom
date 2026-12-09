@@ -105,9 +105,7 @@ function TextBenchmarks({ selection, onRun }: SectionProps) {
               onChange={setView}
             />
           }
-          rows={barRows(suite.grids, results, (r) => r.busy, (r) => `${n(r.busy, 1)} ms · ${n(r.fps, 0)} FPS`).map((row) =>
-            row.grid.id === "deephaven" ? { ...row, detail: "1.34.3, before PR #2874" } : row,
-          )}
+          rows={barRows(suite.grids, results, (r) => r.busy, (r) => `${n(r.busy, 1)} ms · ${n(r.fps, 0)} FPS`)}
           better="lower"
           marker={FRAME_MARKER}
           selected={selection.suite === "text" ? selection.grid : undefined}
@@ -145,7 +143,7 @@ function ScrollBenchmarks({ selection, onRun }: SectionProps) {
       <div className="charts">
         <BarTable<ScrollResult>
           title={`Scrolling ${n(SCROLL_ROWS)} rows with the mouse wheel`}
-          note="Every grid scrolled at 60 FPS except AG Grid, at 53."
+          note="Every grid scrolled at 60 FPS except AG Grid, at 49."
           rows={fastestFirst(
             grids.map((grid) => ({ grid, result: SCROLL[grid.id] })),
             ({ result }) => result.wheelBusy,
@@ -217,7 +215,7 @@ function PivotBenchmarks({ selection, onRun }: SectionProps) {
       <h3>Pivot tables</h3>
       <p>
         N accounts down the side and N products across the top, where clicking one expands it into 10 more. Every grid
-        expands rows quickly, up to 100,000 of them. Columns are another story.
+        expands a row within about 60 ms, even with a million of them. Columns are another story.
       </p>
       <div className="section-picker">
         <span className="choices-label">Size</span>

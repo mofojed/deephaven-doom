@@ -214,7 +214,7 @@ export const SUITES: Suite[] = [
       {
         id: "ag-grid",
         name: "AG Grid",
-        how: "The infinite row model, reloaded with refreshInfiniteCache() when a row expands. Expanding a product replaces the ColDef of every column, which takes over 9 seconds with 100,000 columns, and over 2 minutes with 1,000,000.",
+        how: "The infinite row model, reloaded with refreshInfiniteCache() when a row expands. Expanding a product replaces the ColDef of every column, which takes about half a second with 100,000 columns, and about 5 seconds with 1,000,000.",
       },
       {
         id: "glide-grid",

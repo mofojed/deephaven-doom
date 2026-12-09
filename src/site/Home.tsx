@@ -393,19 +393,20 @@ function Learned() {
         </li>
       </ul>
       <p>
-        Both are fixed in <a href={PR_URL}>PR #2874</a>. The numbers on this page are from @deephaven/grid 1.34.3, before
-        it.
+        Both are fixed in <a href={PR_URL}>PR #2874</a>, which is in @deephaven/grid 1.36.0, the version measured here.
+        Its time per frame on the text benchmarks fell from 14 to 18 ms to 9 to 16 ms. The plasma gains least, since
+        every cell holds a character.
       </p>
 
       <h3>AG Grid and regular-table can't keep up with Doom</h3>
       <p>
-        Both give every cell its own DOM element. They manage under 4 FPS on Doom with a quarter of the cells, and 10 to 17
-        FPS on the text benchmarks, where they spend 60 to 105 ms a frame updating 5,000 cells.
+        Both give every cell its own DOM element. They manage about 4 FPS on Doom with a quarter of the cells, and 10 to
+        16 FPS on the text benchmarks, where they spend 60 to 100 ms a frame updating 5,000 cells.
       </p>
       <h3>Glide only redraws what changed</h3>
       <p>
         Glide Data Grid redraws just the cells you pass to <code>updateCells()</code>. When few cells change, as in the
-        Matrix rain and the market terminal, it beats the canvas baseline, which redraws everything.
+        Matrix rain and the market terminal, it matches or beats the canvas baseline, which redraws everything.
       </p>
       <p>
         That's where we're looking next. Most people use @deephaven/grid with Deephaven's real-time engine, which already
@@ -416,15 +417,16 @@ function Learned() {
       <p>
         Chrome won't make an element taller than 33,554,428 px, about 1.7 million rows. @deephaven/grid and Glide get
         around it. AG Grid and regular-table scale the scroll position instead, so one wheel step skips thousands of rows,
-        and jumps land up to tens of thousands of rows off. At the very end of the table, AG Grid shows 13 rows and leaves
-        the rest blank.
+        and a jump can land a few dozen rows off. At the very end of the table, AG Grid shows 13 rows and leaves the rest
+        blank.
       </p>
-      <h3>Why AG Grid takes 9 seconds to add a column</h3>
+      <h3>Why AG Grid takes 5 seconds to add a column</h3>
       <p>
-        AG Grid needs a column definition for every column, so expanding one in the 100,000 × 100,000 pivot means
-        replacing 100,000 of them. With 1,000,000 columns it hadn't finished after 2 minutes. Glide has the same problem
-        but handles it in about 60 ms, or 0.4 s with 1,000,000. @deephaven/grid only asks about the columns in view, so
-        it expands a column by the next frame at any size.
+        AG Grid needs a column definition for every column, so expanding one in the 1,000,000 × 1,000,000 pivot means
+        replacing a million of them, which takes about 5 seconds, or half a second with 100,000. That's with AG Grid 37:
+        31 took 9 seconds with 100,000 columns, and hadn't finished after 2 minutes with 1,000,000. Glide has the same
+        problem but handles it in about 60 ms, or 0.4 s with 1,000,000. @deephaven/grid only asks about the columns in
+        view, so it expands a column by the next frame at any size.
       </p>
     </section>
   );

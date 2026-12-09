@@ -17,14 +17,14 @@ Then open http://localhost:5173/deephaven-doom/ in your browser. That's the site
 
 The site shows each page in an iframe of `bench.html`, so every page loads on its own and is torn down completely when you switch. The site itself doesn't animate, since the iframe shares its main thread. The benchmark loads the pages in `bench.html` straight, without the site. Each grid has its own page, which you pick with the part of the URL after `#`:
 
-| Page                                                             | URL                                                            | Grid size | Cell size |
-| ---------------------------------------------------------------- | -------------------------------------------------------------- | --------- | --------- |
-| [@deephaven/grid](#deephavengrid)                                | http://localhost:5173/deephaven-doom/bench.html#/              | 320 × 200 | 4 px      |
-| [AG Grid](#ag-grid)                                              | http://localhost:5173/deephaven-doom/bench.html#/ag-grid       | 160 × 100 | 10 px     |
-| [Glide Data Grid](#glide-data-grid)                              | http://localhost:5173/deephaven-doom/bench.html#/glide-grid    | 320 × 200 | 4 px      |
-| [regular-table](#regular-table)                                  | http://localhost:5173/deephaven-doom/bench.html#/regular-table | 160 × 100 | 10 px     |
-| [Canvas, cell by cell](#canvas-baselines) (baseline, not a grid) | http://localhost:5173/deephaven-doom/bench.html#/direct-canvas | 320 × 200 | 4 px      |
-| [Canvas, putImageData](#canvas-baselines) (baseline, not a grid) | http://localhost:5173/deephaven-doom/bench.html#/canvas-image  | 640 × 400 | 1 px      |
+| Page                            | Route             | Cells per frame |  FPS | Median frame time | 95th percentile frame time |
+| ------------------------------- | ----------------- | --------------: | ---: | ----------------: | -------------------------: |
+| @deephaven/grid                 | `#/`              |          64,000 | 23.3 |             50 ms |                      50 ms |
+| AG Grid                         | `#/ag-grid`       |          16,000 |  4.1 |            356 ms |                     505 ms |
+| Glide Data Grid                 | `#/glide-grid`    |          64,000 | 19.8 |             50 ms |                      67 ms |
+| regular-table                   | `#/regular-table` |          16,000 |  3.5 |            283 ms |                     328 ms |
+| Canvas, cell by cell (baseline) | `#/direct-canvas` |          64,000 | 31.5 |             33 ms |                      33 ms |
+| Canvas, putImageData (baseline) | `#/canvas-image`  |               – | 60.0 |             17 ms |                      17 ms |
 
 There are also [text demos](#text-demos), at `#/text`, that draw coloured characters in every cell instead of coloured backgrounds, [a billion row table](#scrolling-a-billion-rows), at `#/scroll`, to compare scrolling, and [pivot tables](#pivot-tables) with rows and columns that expand, at `#/pivot`.
 
@@ -146,13 +146,11 @@ To add a grid, add a component that takes `PivotTableProps` to [src/pivot-table/
 
 ## Benchmarks
 
-Measured in headless Chrome 158 on Linux, with an AMD Ryzen 9 3950X and an AMD Radeon RX 5600 XT, using @deephaven/grid 1.34.3, AG Grid 31.3.1, Glide Data Grid 6.0.3 and regular-table 0.6.4. Higher FPS and lower frame times are better. FPS is the browser's frame rate, like the counter in the top left, and 60 FPS is the most the browser draws.
+Measured in headless Chrome 158 on Linux, with an AMD Ryzen 9 3950X and an AMD Radeon RX 5600 XT, using @deephaven/grid 1.36.0, AG Grid 37.0.0, Glide Data Grid 6.0.3 and regular-table 0.9.2. Higher FPS and lower frame times are better. FPS is the browser's frame rate, like the counter in the top left, and 60 FPS is the most the browser draws.
 
 ### Doom
 
-Doom runs at 35 tics per second and only draws a new frame after a tic, so it draws at most 35 new frames per second. These were measured before the Glide Data Grid page's header was set to 20 px, when its 36 px header hid 4 of its 200 rows.
-
-The scrolling and pivot results below were measured before every grid on those pages was given AG Grid's default quartz theme, from [src/grid-theme.ts](src/grid-theme.ts). Before that, each grid used its own default look, and the canvas baselines striped their rows.
+Doom runs at 35 tics per second and only draws a new frame after a tic, so it draws at most 35 new frames per second.
 
 | Page                            | Route             | Cells per frame |  FPS | Median frame time | 95th percentile frame time |
 | ------------------------------- | ----------------- | --------------: | ---: | ----------------: | -------------------------: |
@@ -163,7 +161,7 @@ The scrolling and pivot results below were measured before every grid on those p
 | Canvas, cell by cell (baseline) | `#/direct-canvas` |          64,000 | 30.8 |             33 ms |                      33 ms |
 | Canvas, putImageData (baseline) | `#/canvas-image`  |               – | 60.0 |             17 ms |                      17 ms |
 
-@deephaven/grid is the fastest of the grids, at about three quarters of the speed of drawing the same 64,000 cells straight onto a canvas. Even without a grid, drawing 64,000 cells one at a time takes about 30 ms of JavaScript per frame, mostly setting a colour and filling a rectangle for each cell, so the browser can only show every other frame. The DOM based grids, AG Grid and regular-table, manage under 4 FPS while drawing a quarter as many cells. Doom keeps the game running at its normal speed on every page, so a slow page skips frames rather than slowing the game down.
+@deephaven/grid is the fastest of the grids, at about three quarters of the speed of drawing the same 64,000 cells straight onto a canvas. Even without a grid, drawing 64,000 cells one at a time takes about 30 ms of JavaScript per frame, mostly setting a colour and filling a rectangle for each cell, so the browser can only show every other frame. The DOM based grids, AG Grid and regular-table, manage about 4 FPS while drawing a quarter as many cells. Doom keeps the game running at its normal speed on every page, so a slow page skips frames rather than slowing the game down.
 
 ### Text demos
 
@@ -171,17 +169,17 @@ Each [text demo](#text-demos) draws 5,000 cells of coloured text a frame. Each e
 
 | Demo            | @deephaven/grid |        AG Grid | Glide Data Grid |  regular-table | Canvas, fillText (baseline) | No grid (baseline) |
 | --------------- | --------------: | -------------: | --------------: | -------------: | --------------------------: | -----------------: |
-| Matrix rain     |  60.0 (14.4 ms) | 15.0 (67.1 ms) |   60.0 (4.4 ms) | 13.8 (73.3 ms) |               60.0 (4.3 ms) |      60.0 (0.4 ms) |
-| ASCII plasma    |  55.0 (16.7 ms) | 10.2 (99.2 ms) |  57.4 (11.0 ms) | 9.8 (103.3 ms) |               60.0 (8.6 ms) |      60.0 (0.9 ms) |
-| Spinning donut  |  55.5 (18.1 ms) | 14.0 (72.2 ms) |   60.0 (9.1 ms) | 11.6 (87.7 ms) |               60.0 (8.8 ms) |      60.0 (7.1 ms) |
-| Doom fire       |  60.0 (14.7 ms) | 13.9 (72.9 ms) |   60.0 (6.1 ms) | 12.3 (82.3 ms) |               60.0 (6.9 ms) |      60.0 (0.4 ms) |
-| Market terminal |  60.0 (15.5 ms) | 17.1 (59.0 ms) |   60.0 (3.2 ms) | 14.5 (69.7 ms) |               60.0 (9.4 ms) |      60.0 (0.6 ms) |
+| Matrix rain     |   60.0 (8.5 ms) | 14.8 (68.2 ms) |   60.0 (4.3 ms) | 14.7 (68.6 ms) |               60.0 (4.0 ms) |      60.0 (0.3 ms) |
+| ASCII plasma    |  59.3 (15.7 ms) | 10.5 (96.2 ms) |  58.4 (10.7 ms) | 10.8 (93.9 ms) |               60.0 (8.2 ms) |      60.0 (0.9 ms) |
+| Spinning donut  |  60.0 (10.7 ms) | 13.6 (74.0 ms) |   60.0 (9.1 ms) | 13.6 (74.4 ms) |               60.0 (8.8 ms) |      60.0 (7.1 ms) |
+| Doom fire       |   60.0 (8.8 ms) | 13.3 (76.1 ms) |   60.0 (5.9 ms) | 13.4 (75.8 ms) |               60.0 (6.7 ms) |      60.0 (0.4 ms) |
+| Market terminal |   60.0 (9.7 ms) | 16.4 (61.4 ms) |   60.0 (2.9 ms) | 16.3 (62.1 ms) |               60.0 (9.3 ms) |      60.0 (0.6 ms) |
 
-The canvas based grids keep up with most demos at 60 FPS, while the DOM based grids, AG Grid and regular-table, manage 10 to 17 FPS. They spend 60 to 105 ms a frame updating 5,000 DOM cells, and slow down most on the plasma, where every cell changes every frame.
+The canvas based grids keep up with most demos at 60 FPS, while the DOM based grids, AG Grid and regular-table, manage 10 to 16 FPS. They spend 60 to 100 ms a frame updating 5,000 DOM cells, and slow down most on the plasma, where every cell changes every frame.
 
-Glide Data Grid is the cheapest grid on every demo, because it only redraws the cells passed to `updateCells()`. When few cells change, as in the matrix rain and the market terminal, it costs less than the canvas baseline, which redraws every cell. On the plasma, where every cell changes, it costs about 2 ms more than the baseline.
+Glide Data Grid is the cheapest grid on every demo, because it only redraws the cells passed to `updateCells()`. When few cells change, it costs about the same as the canvas baseline, which redraws every cell, on the matrix rain, and a third as much on the market terminal. On the plasma, where every cell changes, it costs about 2.5 ms more than the baseline.
 
-@deephaven/grid redraws every cell on every frame, so it takes about 14 to 18 ms a frame whatever the demo. That leaves little room at 60 FPS, and it drops frames on the plasma and the donut. A CPU profile shows most of that time in `TextCellRenderer.drawCellContent`, which costs about twice as much per cell as the `fillText` call it makes.
+@deephaven/grid redraws every cell on every frame. Version 1.36.0 includes [PR #2874](https://github.com/deephaven/web-client-ui/pull/2874), which stops it reading `context.font` for every cell and skips the cells that hold only whitespace, so it takes 9 to 11 ms a frame on the demos with blank cells, down from 14 to 18 ms in 1.34.3. On the plasma, where every cell holds a character, it still takes about 16 ms, close to the 16.7 ms a frame lasts at 60 FPS, and drops the odd frame.
 
 The full results, with median and 95th percentile frame times, are printed by `SUITE=text npm run benchmark`.
 
@@ -193,23 +191,23 @@ With 1,000,000,000 rows:
 
 | Grid              |  FPS | Main thread time per frame | Rows per wheel step (exact is 10) |
 | ----------------- | ---: | -------------------------: | --------------------------------: |
-| @deephaven/grid   | 60.0 |                     2.4 ms |                                10 |
-| AG Grid           | 52.8 |                    18.5 ms |                             6,250 |
-| Glide Data Grid   | 60.0 |                     3.6 ms |                                10 |
-| regular-table     | 60.0 |                     6.9 ms |                            20,002 |
+| @deephaven/grid   | 60.0 |                     2.6 ms |                                10 |
+| AG Grid           | 49.4 |                    19.8 ms |                             6,250 |
+| Glide Data Grid   | 60.0 |                     3.9 ms |                                10 |
+| regular-table     | 59.9 |                     8.5 ms |                            20,002 |
 | Canvas (baseline) | 60.0 |                     1.3 ms |                                10 |
 
 | Grid              | Time to first rows | Jumping FPS | Main thread time per jump | Median rows from the target | Rows shown at the end |
 | ----------------- | -----------------: | ----------: | ------------------------: | --------------------------: | --------------------: |
-| @deephaven/grid   |             292 ms |        60.0 |                    8.5 ms |                           0 |                    43 |
-| AG Grid           |             397 ms |        56.8 |                   17.6 ms |                          13 |                    13 |
-| Glide Data Grid   |             297 ms |        60.0 |                    7.9 ms |                          11 |                    43 |
-| regular-table     |             280 ms |        60.0 |                   12.7 ms |                      44,337 |                    45 |
-| Canvas (baseline) |             251 ms |        60.0 |                    4.3 ms |                           0 |                    44 |
+| @deephaven/grid   |             279 ms |        60.0 |                    9.1 ms |                           0 |                    43 |
+| AG Grid           |             382 ms |        56.7 |                   17.6 ms |                          13 |                    13 |
+| Glide Data Grid   |             297 ms |        60.0 |                    8.1 ms |                          11 |                    43 |
+| regular-table     |             255 ms |        60.0 |                   10.5 ms |                          34 |                    44 |
+| Canvas (baseline) |             229 ms |        60.0 |                    4.7 ms |                           0 |                    44 |
 
-With 1,000,000 rows, which fit under the browser's limit, every grid but regular-table scrolls exactly 10 rows a step and lands on every row it jumps to. regular-table still moves 20 rows a step and lands about 22 rows away. AG Grid still takes about 18 ms a jump, while Glide drops to 4.3 ms a jump and 1.3 ms a wheel step, the same as the canvas baseline. The other grids take about the same time as with a billion rows.
+With 1,000,000 rows, which fit under the browser's limit, every grid lands on every row it jumps to, and every grid but regular-table scrolls exactly 10 rows a step. regular-table still moves 20 rows a step. AG Grid's wheel scrolling drops to 6.3 ms a frame, but it still takes about 18 ms a jump, while Glide drops to 4.9 ms a jump and 1.6 ms a wheel step, close to the canvas baseline. The other grids take about the same time as with a billion rows.
 
-Every grid opens a billion rows in under half a second and can scroll to the last row, but only @deephaven/grid and Glide Data Grid scroll through them properly. AG Grid and regular-table can't scroll row by row at this size, land up to tens of thousands of rows away from where they jump, and AG Grid leaves most of the table blank at the end. Take their numbers as how fast they scroll, not as a sign that they work with a billion rows.
+Every grid opens a billion rows in under half a second and can scroll to the last row, but only @deephaven/grid and Glide Data Grid scroll through them properly. AG Grid and regular-table can't scroll row by row at this size, land a few dozen rows away from where they jump, and AG Grid leaves most of the table blank at the end. Take their numbers as how fast they scroll, not as a sign that they work with a billion rows.
 
 FPS doesn't tell the whole story for the DOM based grids. The browser scrolls their content on the compositor thread, so it keeps drawing frames while the main thread is still filling in the new rows, and the rows can show up blank or late. This benchmark doesn't measure that. The canvas based grids draw each frame's rows before the frame is shown.
 
@@ -217,36 +215,34 @@ FPS doesn't tell the whole story for the DOM based grids. The browser scrolls th
 
 Each [pivot](#pivot-tables) is opened and scrolled to its middle. Then it expands the account at the top, then that account's first child, then collapses the account, and does the same with the product on the left, timing each one from the click until the grid has finished drawing: the first frame after which two frames in a row come on time. The page only draws at the next frame, so a grid that finishes straight away takes up to 17 ms. Last, it expands or collapses a random account and product in view on every frame for 20 seconds.
 
-| Size                  | Grid              | Time to first cells |  JS heap | Expand a row, then its child | Collapse the row | Expand a column, then its child | Collapse the column | Toggling a row and a column every frame: FPS (main thread time per frame) |
-| --------------------- | ----------------- | ------------------: | -------: | ---------------------------: | ---------------: | ------------------------------: | ------------------: | ------------------------------------------------------------------------: |
-| 1,000 × 1,000         | @deephaven/grid   |              275 ms |    12 MB |                 33 ms, 13 ms |            13 ms |                    13 ms, 12 ms |               13 ms |                                                             60.0 (5.7 ms) |
-| 1,000 × 1,000         | AG Grid           |              482 ms |    19 MB |                 51 ms, 31 ms |            25 ms |                  174 ms, 105 ms |               76 ms |                                                            16.0 (62.6 ms) |
-| 1,000 × 1,000         | Glide Data Grid   |              281 ms |    11 MB |                 12 ms, 11 ms |            13 ms |                    13 ms, 13 ms |               13 ms |                                                             60.0 (3.4 ms) |
-| 1,000 × 1,000         | regular-table     |              318 ms |     9 MB |                 23 ms, 19 ms |            23 ms |                    15 ms, 13 ms |               14 ms |                                                             59.5 (8.3 ms) |
-| 1,000 × 1,000         | Canvas (baseline) |              228 ms |    10 MB |                  6 ms, 15 ms |            15 ms |                    15 ms, 15 ms |               16 ms |                                                             60.0 (2.1 ms) |
-| 10,000 × 10,000       | @deephaven/grid   |              264 ms |    12 MB |                  6 ms, 13 ms |            13 ms |                    13 ms, 14 ms |               14 ms |                                                             60.0 (5.5 ms) |
-| 10,000 × 10,000       | AG Grid           |              548 ms |    31 MB |                 39 ms, 25 ms |            21 ms |                  482 ms, 421 ms |              379 ms |                                                            4.4 (240.4 ms) |
-| 10,000 × 10,000       | Glide Data Grid   |              279 ms |    13 MB |                 13 ms, 13 ms |            13 ms |                    14 ms, 13 ms |               15 ms |                                                             60.0 (4.9 ms) |
-| 10,000 × 10,000       | regular-table     |              313 ms |     9 MB |                 35 ms, 29 ms |            25 ms |                    19 ms, 19 ms |               20 ms |                                                            58.4 (10.2 ms) |
-| 10,000 × 10,000       | Canvas (baseline) |              242 ms |    10 MB |                 15 ms, 15 ms |            16 ms |                    15 ms, 16 ms |               16 ms |                                                             60.0 (2.1 ms) |
-| 100,000 × 100,000     | @deephaven/grid   |              286 ms |    12 MB |                  7 ms, 13 ms |            13 ms |                    14 ms, 13 ms |               13 ms |                                                             60.0 (5.6 ms) |
-| 100,000 × 100,000     | AG Grid           |            1,614 ms |   208 MB |                 36 ms, 53 ms |            32 ms |              9,438 ms, 9,273 ms |            9,379 ms |                                                           0.1 (9451.0 ms) |
-| 100,000 × 100,000     | Glide Data Grid   |              296 ms |    27 MB |                 12 ms, 13 ms |            14 ms |                    63 ms, 56 ms |               60 ms |                                                            45.0 (18.7 ms) |
-| 100,000 × 100,000     | regular-table     |              298 ms |     9 MB |                 69 ms, 66 ms |            64 ms |                    65 ms, 62 ms |               62 ms |                                                            29.2 (30.3 ms) |
-| 100,000 × 100,000     | Canvas (baseline) |              232 ms |    10 MB |                  9 ms, 15 ms |            15 ms |                    15 ms, 16 ms |               15 ms |                                                             60.0 (2.0 ms) |
-| 1,000,000 × 1,000,000 | @deephaven/grid   |              306 ms |    12 MB |                 41 ms, 12 ms |            13 ms |                    13 ms, 13 ms |               14 ms |                                                             60.0 (5.7 ms) |
-| 1,000,000 × 1,000,000 | AG Grid           |           24,250 ms | 1,778 MB |                106 ms, 83 ms |            84 ms |             Over 120 s, Skipped |             Skipped |                                                                   Skipped |
-| 1,000,000 × 1,000,000 | Glide Data Grid   |              653 ms |   218 MB |                 28 ms, 23 ms |            19 ms |                  412 ms, 334 ms |              298 ms |                                                            5.5 (181.2 ms) |
-| 1,000,000 × 1,000,000 | regular-table     |              388 ms |     9 MB |               464 ms, 516 ms |           478 ms |                  515 ms, 468 ms |              465 ms |                                                            1.9 (528.2 ms) |
-| 1,000,000 × 1,000,000 | Canvas (baseline) |              273 ms |    10 MB |                 10 ms, 15 ms |            15 ms |                    16 ms, 16 ms |               16 ms |                                                             60.0 (2.1 ms) |
+| Size                  | Grid              | Time to first cells | JS heap | Expand a row, then its child | Collapse the row | Expand a column, then its child | Collapse the column | Toggling a row and a column every frame: FPS (main thread time per frame) |
+| --------------------- | ----------------- | ------------------: | ------: | ---------------------------: | ---------------: | ------------------------------: | ------------------: | ------------------------------------------------------------------------: |
+| 1,000 × 1,000         | @deephaven/grid   |              279 ms |   10 MB |                 28 ms, 14 ms |            14 ms |                    13 ms, 14 ms |               14 ms |                                                             60.0 (6.5 ms) |
+| 1,000 × 1,000         | AG Grid           |              395 ms |   20 MB |                 34 ms, 21 ms |            20 ms |                    54 ms, 46 ms |               39 ms |                                                            39.2 (23.8 ms) |
+| 1,000 × 1,000         | Glide Data Grid   |              254 ms |    9 MB |                 11 ms, 13 ms |            14 ms |                    13 ms, 14 ms |               14 ms |                                                             60.0 (2.7 ms) |
+| 1,000 × 1,000         | regular-table     |              284 ms |    8 MB |                 22 ms, 23 ms |            13 ms |                    14 ms, 13 ms |               14 ms |                                                             60.0 (6.5 ms) |
+| 1,000 × 1,000         | Canvas (baseline) |              235 ms |    8 MB |                 12 ms, 16 ms |            15 ms |                    16 ms, 16 ms |               16 ms |                                                             60.0 (2.2 ms) |
+| 10,000 × 10,000       | @deephaven/grid   |              266 ms |   10 MB |                 10 ms, 14 ms |            14 ms |                    14 ms, 14 ms |               14 ms |                                                             60.0 (6.2 ms) |
+| 10,000 × 10,000       | AG Grid           |              429 ms |   20 MB |                 37 ms, 24 ms |            19 ms |                   108 ms, 83 ms |               76 ms |                                                            24.1 (39.7 ms) |
+| 10,000 × 10,000       | Glide Data Grid   |              262 ms |   12 MB |                 11 ms, 13 ms |            14 ms |                    15 ms, 14 ms |               15 ms |                                                             60.0 (4.8 ms) |
+| 10,000 × 10,000       | regular-table     |              280 ms |    8 MB |                 13 ms, 14 ms |            14 ms |                    13 ms, 14 ms |               14 ms |                                                             60.0 (6.5 ms) |
+| 10,000 × 10,000       | Canvas (baseline) |              255 ms |    8 MB |                 11 ms, 16 ms |            16 ms |                    16 ms, 16 ms |               16 ms |                                                             60.0 (2.4 ms) |
+| 100,000 × 100,000     | @deephaven/grid   |              265 ms |   10 MB |                  9 ms, 14 ms |            14 ms |                    14 ms, 14 ms |               14 ms |                                                             60.0 (6.2 ms) |
+| 100,000 × 100,000     | AG Grid           |              802 ms |   89 MB |                 36 ms, 21 ms |            20 ms |                  516 ms, 444 ms |              453 ms |                                                            3.4 (302.2 ms) |
+| 100,000 × 100,000     | Glide Data Grid   |              314 ms |   26 MB |                 13 ms, 13 ms |            14 ms |                    56 ms, 56 ms |               66 ms |                                                            46.5 (18.0 ms) |
+| 100,000 × 100,000     | regular-table     |              286 ms |    8 MB |                 10 ms, 14 ms |            14 ms |                    14 ms, 14 ms |               14 ms |                                                             59.9 (7.9 ms) |
+| 100,000 × 100,000     | Canvas (baseline) |              233 ms |    8 MB |                 10 ms, 15 ms |            15 ms |                    16 ms, 16 ms |               16 ms |                                                             60.0 (2.3 ms) |
+| 1,000,000 × 1,000,000 | @deephaven/grid   |              269 ms |   10 MB |                  9 ms, 14 ms |            14 ms |                    13 ms, 13 ms |               14 ms |                                                             60.0 (6.3 ms) |
+| 1,000,000 × 1,000,000 | AG Grid           |            4,839 ms |  809 MB |                 60 ms, 51 ms |            49 ms |              4,714 ms, 5,189 ms |            4,591 ms |                                                           0.2 (4636.8 ms) |
+| 1,000,000 × 1,000,000 | Glide Data Grid   |              609 ms |  218 MB |                 27 ms, 24 ms |            17 ms |                  397 ms, 336 ms |              295 ms |                                                            5.7 (178.7 ms) |
+| 1,000,000 × 1,000,000 | regular-table     |              289 ms |    8 MB |                 53 ms, 51 ms |            52 ms |                    51 ms, 53 ms |               52 ms |                                                            32.7 (26.6 ms) |
+| 1,000,000 × 1,000,000 | Canvas (baseline) |              227 ms |    8 MB |                 12 ms, 16 ms |            16 ms |                    16 ms, 16 ms |               16 ms |                                                             60.0 (2.4 ms) |
 
-The @deephaven/grid rows were measured again, in a full run on the same machine, after it got header groups for the expanded columns; the other grids weren't changed. The 1,000,000 × 1,000,000 rows were measured later, in a full run of that size alone on the same machine.
+Expanding rows is quick in every grid. Up to 100,000 rows, every grid but AG Grid shows the new rows within about 25 ms, mostly by the next frame, and AG Grid takes 20 to 40 ms to reload the rows. With 1,000,000 rows AG Grid and regular-table take about 50 to 60 ms, and Glide Data Grid about 25 ms.
 
-Expanding rows is quick in every grid up to 100,000 rows: @deephaven/grid, Glide Data Grid and the canvas baseline show the new rows by the next frame, AG Grid takes 20 to 50 ms to reload the rows, and regular-table 20 to 70 ms to redraw. With 1,000,000 rows AG Grid takes 80 to 110 ms, and regular-table about half a second.
+Expanding columns is where the grids differ. @deephaven/grid only asks the model about the columns in view, so it expands a column by the next frame whether there are 1,000 or 1,000,000. regular-table only asks for the columns in view too, and takes about 14 ms up to 100,000 columns and about 50 ms with 1,000,000, where 0.6.4 took about 60 ms and half a second. AG Grid needs a `ColDef` for every column, and replacing them takes about 50 ms with 1,000 columns, 0.1 s with 10,000, half a second with 100,000 and about 5 seconds with 1,000,000, when toggling a column every frame drops it to one frame every 4.6 seconds. That's much faster than AG Grid 31.3.1, which took 9 seconds with 100,000 columns and about 10.5 minutes with 1,000,000, with the page frozen, so the benchmark gives up on an expand after 120 seconds and skips the rest of that grid's column and toggling tests (shown as Over 120 s and Skipped). No grid needs that now. Glide Data Grid needs a new `columns` array with every column too, but handles it faster, taking about 60 ms with 100,000 columns and 0.3 to 0.4 s with 1,000,000.
 
-Expanding columns is where the grids differ. @deephaven/grid only asks the model about the columns in view, so it expands a column by the next frame whether there are 1,000 or 1,000,000. AG Grid needs a `ColDef` for every column, and replacing them takes about 0.1 s with 1,000 columns, 0.4 s with 10,000, and over 9 seconds with 100,000, when toggling a column every frame drops it to one frame every 9 seconds. With 1,000,000 columns it took about 10.5 minutes, with the page frozen, in a separate check, so the benchmark gives up after 120 seconds and skips the rest of AG Grid's column and toggling tests (shown as Over 120 s and Skipped). Glide Data Grid needs a new `columns` array with every column too, but handles it faster, taking about 60 ms with 100,000 columns and 0.3 to 0.4 s with 1,000,000. regular-table only asks for the columns in view, but slows down to about 60 ms an expand with 100,000 rows and columns either way, and about half a second with 1,000,000.
-
-Every grid opens in under a second, except AG Grid with 100,000 columns, which takes 1.6 seconds and 208 MB for its column definitions, and 24 seconds and 1.8 GB with 1,000,000. Glide Data Grid uses 218 MB with 1,000,000 columns.
+Every grid opens in under a second, except AG Grid with 1,000,000 columns, which takes 4.8 seconds and 809 MB for its column definitions. AG Grid uses 89 MB with 100,000 columns, and Glide Data Grid 218 MB with 1,000,000.
 
 Not every grid can reach the end of a million columns. Like the [billion row table](#scrolling-a-billion-rows), they're limited by the browser's maximum element size: AG Grid and Glide Data Grid can't scroll past about column 223,700, where the 150 px columns reach 33.5 million px, and regular-table's jump to the last cell lands around column 559,000. @deephaven/grid and the canvas baseline reach the last column.
 
