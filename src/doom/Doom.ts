@@ -117,6 +117,8 @@ class Doom {
 
     const pendingInstance = this.createInstance();
     this.pendingInstance = pendingInstance;
+    // Register before loading, so muting during the load applies when the sound starts
+    runningDooms.add(this);
     const doomInstance = await this.pendingInstance;
     if (pendingInstance !== this.pendingInstance) {
       console.log("Instance was cancelled before it started");
@@ -130,7 +132,6 @@ class Doom {
 
     this.startAudio(doomInstance);
     this.startRenderLoop();
-    runningDooms.add(this);
   }
 
   private async createInstance(): Promise<DoomInstance> {
