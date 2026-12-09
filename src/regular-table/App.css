@@ -1,3 +1,8 @@
+/* Every cell fits, so don't show scroll bars for regular-table's estimated scroll area */
+.doom-regular-table regular-table {
+  overflow: hidden;
+}
+
 .doom-regular-table regular-table td {
   max-width: 10px !important;
   min-width: 10px !important;

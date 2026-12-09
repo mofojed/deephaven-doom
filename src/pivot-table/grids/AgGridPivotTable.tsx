@@ -27,6 +27,7 @@ import {
   indentedRowLabel,
   toggleLabel,
 } from "../PivotData";
+import { GRID_FRAME_CLASS } from "../../grid-theme";
 
 ModuleRegistry.registerModules([InfiniteRowModelModule]);
 
@@ -158,7 +159,7 @@ function AgGridPivotTable({ rows, columns, setController }: PivotTableProps) {
       <style>{quartzStyles}</style>
       <div
         ref={containerRef}
-        className="ag-theme-quartz"
+        className={`ag-theme-quartz ${GRID_FRAME_CLASS}`}
         style={{
           width: TABLE_WIDTH,
           height: TABLE_HEIGHT,

@@ -7,11 +7,11 @@ import plasma from "./plasma";
 import terminal from "./terminal";
 
 export const DEMOS: TextDemo[] = [
-  matrix,
+  doomAscii,
+  terminal,
   plasma,
+  matrix,
   donut,
   fire,
-  terminal,
-  doomAscii,
   doomDots,
 ];

@@ -1,6 +1,6 @@
 # Deephaven Doom
 
-Based on the Vite TypeScript template, and then inspired by [this blog post](https://healeycodes.com/doom-rendered-via-checkboxes) about rendering Doom with checkboxes. Renders Doom, cell by cell, in a few different grid components to compare how they perform. Click into the grid and then play Doom!
+Inspired by the Doom easter egg on Glide Data Grid's site, which their [6.0 release notes](https://github.com/glideapps/glide-data-grid/releases/tag/v6.0.0) say only became possible once they made redrawing twice as fast. Renders Doom, cell by cell, in a few different grid components to compare how they perform. Click into the grid and then play Doom!
 
 Note: This is simply done as a fun exercise, to benchmark the performance of different grid solutions. We do not recommend using a grid to play Doom. Now rip and tear!
 
@@ -13,16 +13,18 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173/deephaven-doom/ in your browser. Each grid has its own page, which you pick with the part of the URL after `#`:
+Then open http://localhost:5173/deephaven-doom/ in your browser. That's the site, Doom Data Grid Bench: the page you pick running live at the top, with controls to switch benchmark, grid and demo under it, then charts of every benchmark result and what we learned. The site is in [src/site](src/site), and links to a page like `#/doom/ag-grid`, `#/text/matrix/deephaven`, `#/scroll/glide-grid?rows=1000000` or `#/pivot/ag-grid?n=10000`.
 
-| Page                                                             | URL                                                  | Grid size | Cell size |
-| ---------------------------------------------------------------- | ---------------------------------------------------- | --------- | --------- |
-| [@deephaven/grid](#deephavengrid)                                | http://localhost:5173/deephaven-doom/#/              | 320 × 200 | 4 px      |
-| [AG Grid](#ag-grid)                                              | http://localhost:5173/deephaven-doom/#/ag-grid       | 160 × 100 | 10 px     |
-| [Glide Data Grid](#glide-data-grid)                              | http://localhost:5173/deephaven-doom/#/glide-grid    | 320 × 200 | 4 px      |
-| [regular-table](#regular-table)                                  | http://localhost:5173/deephaven-doom/#/regular-table | 160 × 100 | 10 px     |
-| [Canvas, cell by cell](#canvas-baselines) (baseline, not a grid) | http://localhost:5173/deephaven-doom/#/direct-canvas | 320 × 200 | 4 px      |
-| [Canvas, putImageData](#canvas-baselines) (baseline, not a grid) | http://localhost:5173/deephaven-doom/#/canvas-image  | 640 × 400 | 1 px      |
+The site shows each page in an iframe of `bench.html`, so every page loads on its own and is torn down completely when you switch. The site itself doesn't animate, since the iframe shares its main thread. The benchmark loads the pages in `bench.html` straight, without the site. Each grid has its own page, which you pick with the part of the URL after `#`:
+
+| Page                                                             | URL                                                            | Grid size | Cell size |
+| ---------------------------------------------------------------- | -------------------------------------------------------------- | --------- | --------- |
+| [@deephaven/grid](#deephavengrid)                                | http://localhost:5173/deephaven-doom/bench.html#/              | 320 × 200 | 4 px      |
+| [AG Grid](#ag-grid)                                              | http://localhost:5173/deephaven-doom/bench.html#/ag-grid       | 160 × 100 | 10 px     |
+| [Glide Data Grid](#glide-data-grid)                              | http://localhost:5173/deephaven-doom/bench.html#/glide-grid    | 320 × 200 | 4 px      |
+| [regular-table](#regular-table)                                  | http://localhost:5173/deephaven-doom/bench.html#/regular-table | 160 × 100 | 10 px     |
+| [Canvas, cell by cell](#canvas-baselines) (baseline, not a grid) | http://localhost:5173/deephaven-doom/bench.html#/direct-canvas | 320 × 200 | 4 px      |
+| [Canvas, putImageData](#canvas-baselines) (baseline, not a grid) | http://localhost:5173/deephaven-doom/bench.html#/canvas-image  | 640 × 400 | 1 px      |
 
 There are also [text demos](#text-demos), at `#/text`, that draw coloured characters in every cell instead of coloured backgrounds, [a billion row table](#scrolling-a-billion-rows), at `#/scroll`, to compare scrolling, and [pivot tables](#pivot-tables) with rows and columns that expand, at `#/pivot`.
 
@@ -37,40 +39,40 @@ Doom renders at 640 × 400. Each cell takes the colour of one pixel from the fra
 **Alt+Arrow Keys:** Strafe
 **Escape:** Pause game
 
-Browsers only play sound after you interact with the page, so the sound starts with your first key press. The @deephaven/grid page has a mute button above the grid.
+Browsers only play sound after you interact with the page, so the sound starts with your first key press. The @deephaven/grid page and the Doom text demos have a mute button, and on the site there's one under the demo.
 
 ## The grids
 
 ### @deephaven/grid
 
-[http://localhost:5173/deephaven-doom/#/](http://localhost:5173/deephaven-doom/#/) plays Doom using the [@deephaven/grid](https://deephaven.io/grid/docs/) component. It is a canvas based grid solution, optimized for performance. With this solution, Doom is very playable, and you can do normal grid operations such as resizing/reordering columns/rows and cell selection. You can find the source for it in the [Deephaven web-client-ui repository](https://github.com/deephaven/web-client-ui/blob/main/packages/grid/README.md). The `DoomGridModel` in [src/deephaven-grid](src/deephaven-grid) gives each cell its colour from the frame, and the grid redraws on every frame.
+[http://localhost:5173/deephaven-doom/bench.html#/](http://localhost:5173/deephaven-doom/bench.html#/) plays Doom using the [@deephaven/grid](https://deephaven.io/grid/docs/) component. It is a canvas based grid solution, optimized for performance. With this solution, Doom is very playable, and you can do normal grid operations such as resizing/reordering columns/rows and cell selection. You can find the source for it in the [Deephaven web-client-ui repository](https://github.com/deephaven/web-client-ui/blob/main/packages/grid/README.md). The `DoomGridModel` in [src/deephaven-grid](src/deephaven-grid) gives each cell its colour from the frame, and the grid redraws on every frame.
 
 ![Running Doom in @deephaven/grid](doom-deephaven.png)
 
 ### AG Grid
 
-[http://localhost:5173/deephaven-doom/#/ag-grid](http://localhost:5173/deephaven-doom/#/ag-grid) plays Doom using the [AG Grid](https://www.ag-grid.com/) component. AG Grid is a popular high-performance DOM based grid solution. With this solution, Doom is hardly playable and very choppy, even at half the resolution of the @deephaven/grid solution. You can resize/reorder columns, but it is very slow.
+[http://localhost:5173/deephaven-doom/bench.html#/ag-grid](http://localhost:5173/deephaven-doom/bench.html#/ag-grid) plays Doom using the [AG Grid](https://www.ag-grid.com/) component. AG Grid is a popular high-performance DOM based grid solution. With this solution, Doom is hardly playable and very choppy, even at half the resolution of the @deephaven/grid solution. You can resize/reorder columns, but it is very slow.
 
 ![Running Doom in AG Grid](doom-ag-grid.png)
 
 ### Glide Data Grid
 
-[http://localhost:5173/deephaven-doom/#/glide-grid](http://localhost:5173/deephaven-doom/#/glide-grid) plays Doom using [Glide Data Grid](https://grid.glideapps.com/), another canvas based grid. Each cell is a custom cell that fills itself with its colour, and only the cells that changed since the last frame are updated.
+[http://localhost:5173/deephaven-doom/bench.html#/glide-grid](http://localhost:5173/deephaven-doom/bench.html#/glide-grid) plays Doom using [Glide Data Grid](https://grid.glideapps.com/), another canvas based grid. Each cell is a custom cell that fills itself with its colour, and only the cells that changed since the last frame are updated.
 
 ### regular-table
 
-[http://localhost:5173/deephaven-doom/#/regular-table](http://localhost:5173/deephaven-doom/#/regular-table) plays Doom using [regular-table](https://github.com/finos/regular-table), a DOM based `<table>` component, at half resolution. Drawing is so slow that the page drops frames that arrive while the table is still drawing.
+[http://localhost:5173/deephaven-doom/bench.html#/regular-table](http://localhost:5173/deephaven-doom/bench.html#/regular-table) plays Doom using [regular-table](https://github.com/finos/regular-table), a DOM based `<table>` component, at half resolution. Drawing is so slow that the page drops frames that arrive while the table is still drawing.
 
 ### Canvas baselines
 
 These two pages don't use a grid. They show how fast the frames could be drawn without one:
 
-- [#/direct-canvas](http://localhost:5173/deephaven-doom/#/direct-canvas) draws each cell as a filled rectangle on a canvas, the way a canvas based grid draws its cells.
-- [#/canvas-image](http://localhost:5173/deephaven-doom/#/canvas-image) copies the whole frame onto a canvas with `putImageData`, the fastest way to draw it.
+- [#/direct-canvas](http://localhost:5173/deephaven-doom/bench.html#/direct-canvas) draws each cell as a filled rectangle on a canvas, the way a canvas based grid draws its cells.
+- [#/canvas-image](http://localhost:5173/deephaven-doom/bench.html#/canvas-image) copies the whole frame onto a canvas with `putImageData`, the fastest way to draw it.
 
 ## Text demos
 
-Coloured backgrounds are only part of what a grid draws. Most grids spend their time drawing text, so these demos draw a coloured character in every cell of a 100 × 50 grid, 5,000 cells, with 12 × 18 px cells. Open http://localhost:5173/deephaven-doom/#/text, or go straight to a demo in a grid at `#/text/<demo>/<grid>`, e.g. [#/text/terminal/ag-grid](http://localhost:5173/deephaven-doom/#/text/terminal/ag-grid). Links at the top of the page switch between demos and grids.
+Coloured backgrounds are only part of what a grid draws. Most grids spend their time drawing text, so these demos draw a coloured character in every cell of a 100 × 50 grid, 5,000 cells, with 12 × 18 px cells. Open http://localhost:5173/deephaven-doom/bench.html#/text, or go straight to a demo in a grid at `#/text/<demo>/<grid>`, e.g. [#/text/terminal/ag-grid](http://localhost:5173/deephaven-doom/bench.html#/text/terminal/ag-grid). Links at the top of the page switch between demos and grids.
 
 | Demo                                                | `<demo>`     | What it draws                                                                                                                                                                                       |
 | --------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -99,7 +101,7 @@ To add a demo, add a `TextDemo` to [src/text-demos/demos](src/text-demos/demos) 
 
 ## Scrolling a billion rows
 
-Grids are mostly used to scroll through tables, often big ones. These pages show a table of 1,000,000,000 made up trades with 14 columns in each grid. Every cell is computed from its row and column when the grid asks for it, so no rows are stored, and any row is as quick to show as any other. Open http://localhost:5173/deephaven-doom/#/scroll, or a grid at `#/scroll/<grid>?rows=<rows>`, e.g. [#/scroll/glide-grid?rows=1000000](http://localhost:5173/deephaven-doom/#/scroll/glide-grid?rows=1000000). Links at the top switch grids and the number of rows, and buttons jump to a random row or to the end.
+Grids are mostly used to scroll through tables, often big ones. These pages show a table of 1,000,000,000 made up trades with 14 columns in each grid. Every cell is computed from its row and column when the grid asks for it, so no rows are stored, and any row is as quick to show as any other. Open http://localhost:5173/deephaven-doom/bench.html#/scroll, or a grid at `#/scroll/<grid>?rows=<rows>`, e.g. [#/scroll/glide-grid?rows=1000000](http://localhost:5173/deephaven-doom/bench.html#/scroll/glide-grid?rows=1000000). Links at the top switch grids and the number of rows, and buttons jump to a random row or to the end.
 
 | Grid                                                          | `<grid>`        | How it shows a billion rows                                                                                                                          |
 | ------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -119,7 +121,7 @@ To add a grid, add a component that takes `BigTableProps` to [src/big-table/grid
 
 ## Pivot tables
 
-A pivot spreads one column of a table across many columns, one for each of its values, and lets you expand a row or column to break it down further, so a big pivot is wide as well as long, and changes shape as you use it. These pages show a pivot of the quantity each account traded in each product, starting with N accounts down the side and N products across the top, for N of 1,000, 10,000, 100,000 and 1,000,000. Click an account, or a product's header, to expand it into 10 more, e.g. Account 5 into Accounts 5.1 to 5.10, and click one of those to expand it into 10 more again, two levels deep. Each expanded row and column stays as a total above or before its children. As with the big table, each cell is computed from its row and column when the grid asks for it, so the totals are made up rather than summed. Open http://localhost:5173/deephaven-doom/#/pivot, or a grid at `#/pivot/<grid>?n=<N>`, e.g. [#/pivot/ag-grid?n=10000](http://localhost:5173/deephaven-doom/#/pivot/ag-grid?n=10000). Links at the top switch grids and sizes, and buttons jump to a random cell or to the last cell. The accounts stay on the left as you scroll sideways. Columns are 150 px wide.
+A pivot spreads one column of a table across many columns, one for each of its values, and lets you expand a row or column to break it down further, so a big pivot is wide as well as long, and changes shape as you use it. These pages show a pivot of the quantity each account traded in each product, starting with N accounts down the side and N products across the top, for N of 1,000, 10,000, 100,000 and 1,000,000. Click an account, or a product's header, to expand it into 10 more, e.g. Account 5 into Accounts 5.1 to 5.10, and click one of those to expand it into 10 more again, two levels deep. Each expanded row and column stays as a total above or before its children. As with the big table, each cell is computed from its row and column when the grid asks for it, so the totals are made up rather than summed. Open http://localhost:5173/deephaven-doom/bench.html#/pivot, or a grid at `#/pivot/<grid>?n=<N>`, e.g. [#/pivot/ag-grid?n=10000](http://localhost:5173/deephaven-doom/bench.html#/pivot/ag-grid?n=10000). Links at the top switch grids and sizes, and buttons jump to a random cell or to the last cell. The accounts stay on the left as you scroll sideways. Columns are 150 px wide.
 
 Only @deephaven/grid has expandable rows built in, and none of the grids has columns that expand in its free version: AG Grid's row grouping and pivoting are in AG Grid Enterprise, and @deephaven/grid 1.34 has an `ExpandableColumnGridModel` interface, but doesn't draw or click it yet, though it does draw header groups. So each page keeps track of what's expanded in a `PivotAxis` in [src/pivot-table/PivotData.ts](src/pivot-table/PivotData.ts), which only stores the expanded rows or columns, and finds the row or column at an index with a binary search over them. Each grid then shows the new rows and columns the way it's built to:
 
@@ -138,8 +140,9 @@ To add a grid, add a component that takes `PivotTableProps` to [src/pivot-table/
 ## Adding another grid
 
 1. Add a component in a new folder under [src](src), e.g. `src/my-grid/App.tsx`. Create a `Doom` from [src/doom/Doom.ts](src/doom/Doom.ts) with a callback that draws each `ImageData` frame in your grid, call `doom.start()` when it mounts and `doom.stop()` when it unmounts, and send key events to `doom.keyDown` and `doom.keyUp`. [src/direct-canvas/App.tsx](src/direct-canvas/App.tsx) is the smallest example.
-2. Add a route for it to the router in [src/main.tsx](src/main.tsx), e.g. `{ path: "/my-grid", element: <MyGridApp /> }`, and open http://localhost:5173/deephaven-doom/#/my-grid.
+2. Add a route for it to the router in [src/main.tsx](src/main.tsx), e.g. `{ path: "/my-grid", element: <MyGridApp /> }`, and open http://localhost:5173/deephaven-doom/bench.html#/my-grid.
 3. Add it to `PAGES` in [scripts/benchmark.mjs](scripts/benchmark.mjs) to include it in the benchmarks.
+4. Add it to the Doom suite in [src/site/catalog.ts](src/site/catalog.ts) to show it on the site, and its results to [src/site/results.ts](src/site/results.ts).
 
 ## Benchmarks
 
@@ -147,7 +150,9 @@ Measured in headless Chrome 158 on Linux, with an AMD Ryzen 9 3950X and an AMD R
 
 ### Doom
 
-Doom runs at 35 tics per second and only draws a new frame after a tic, so it draws at most 35 new frames per second.
+Doom runs at 35 tics per second and only draws a new frame after a tic, so it draws at most 35 new frames per second. These were measured before the Glide Data Grid page's header was set to 20 px, when its 36 px header hid 4 of its 200 rows.
+
+The scrolling and pivot results below were measured before every grid on those pages was given AG Grid's default quartz theme, from [src/grid-theme.ts](src/grid-theme.ts). Before that, each grid used its own default look, and the canvas baselines striped their rows.
 
 | Page                            | Route             | Cells per frame |  FPS | Median frame time | 95th percentile frame time |
 | ------------------------------- | ----------------- | --------------: | ---: | ----------------: | -------------------------: |
@@ -264,16 +269,16 @@ npm run benchmark
 
 [scripts/benchmark.mjs](scripts/benchmark.mjs) opens each page in headless Chrome with [Playwright](https://playwright.dev/), in a 1800 × 1200 window so every grid is shown in full. It lets the Doom title screen demo play for 8 seconds, or a text demo run for 3 seconds, then counts animation frames for 20 seconds, and prints Markdown tables averaged over 3 runs per page. For the text demos, scrolling and pivots it also reads the main thread's task time from Chrome's `Performance.getMetrics`. The Doom pages take about 8 minutes, the 30 text demo pages about 35 minutes, the 5 scrolling pages about 12 minutes, and the 20 pivot pages about an hour and a half, an hour of it at 1,000,000 × 1,000,000, mostly waiting for AG Grid. These environment variables change how it runs:
 
-| Variable           | Default                                 | Description                                                                                                                                                             |
-| ------------------ | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BASE_URL`         | `http://localhost:4173/deephaven-doom/` | The site to test                                                                                                                                                        |
-| `SUITE`            | `all`                                   | Which pages to benchmark: `doom`, `text`, `scroll`, `pivot` or `all`                                                                                                    |
-| `RUNS`             | `3`                                     | Runs per page                                                                                                                                                           |
-| `WARMUP_MS`        | `8000`                                  | How long the Doom demo plays before measuring                                                                                                                           |
-| `TEXT_WARMUP_MS`   | `3000`                                  | How long a text demo runs before measuring                                                                                                                              |
-| `SCROLL_ROWS`      | `1000000000`                            | Rows in the scrolling tables                                                                                                                                            |
-| `PIVOT_SIZES`      | `1000,10000,100000,1000000`             | The sizes N of the N × N pivots                                                                                                                                         |
-| `PIVOT_TIMEOUT_MS` | `120000`                                | How long to wait for a pivot to show its first cells, or to expand, before giving up on it. If an expand times out, the rest of that grid's expanding tests are skipped |
-| `MEASURE_MS`       | `20000`                                 | How long to measure each run                                                                                                                                            |
-| `CHANNEL`          | `chrome`                                | Browser to use. `CHANNEL=` uses Playwright's Chromium, after `npx playwright install chromium`                                                                          |
-| `HEADLESS`         | `1`                                     | `HEADLESS=0` shows the browser window                                                                                                                                   |
+| Variable           | Default                                           | Description                                                                                                                                                             |
+| ------------------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BASE_URL`         | `http://localhost:4173/deephaven-doom/bench.html` | The pages to test                                                                                                                                                       |
+| `SUITE`            | `all`                                             | Which pages to benchmark: `doom`, `text`, `scroll`, `pivot` or `all`                                                                                                    |
+| `RUNS`             | `3`                                               | Runs per page                                                                                                                                                           |
+| `WARMUP_MS`        | `8000`                                            | How long the Doom demo plays before measuring                                                                                                                           |
+| `TEXT_WARMUP_MS`   | `3000`                                            | How long a text demo runs before measuring                                                                                                                              |
+| `SCROLL_ROWS`      | `1000000000`                                      | Rows in the scrolling tables                                                                                                                                            |
+| `PIVOT_SIZES`      | `1000,10000,100000,1000000`                       | The sizes N of the N × N pivots                                                                                                                                         |
+| `PIVOT_TIMEOUT_MS` | `120000`                                          | How long to wait for a pivot to show its first cells, or to expand, before giving up on it. If an expand times out, the rest of that grid's expanding tests are skipped |
+| `MEASURE_MS`       | `20000`                                           | How long to measure each run                                                                                                                                            |
+| `CHANNEL`          | `chrome`                                          | Browser to use. `CHANNEL=` uses Playwright's Chromium, after `npx playwright install chromium`                                                                          |
+| `HEADLESS`         | `1`                                               | `HEADLESS=0` shows the browser window                                                                                                                                   |

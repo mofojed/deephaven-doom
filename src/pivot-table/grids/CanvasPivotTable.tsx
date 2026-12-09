@@ -14,12 +14,18 @@ import {
   indentedRowLabel,
   toggleLabel,
 } from "../PivotData";
+import {
+  GRID_BACKGROUND,
+  GRID_BORDER,
+  GRID_FRAME_CLASS,
+  GRID_HEADER_BACKGROUND,
+  GRID_HEADER_FONT,
+  GRID_PADDING as PADDING,
+  GRID_TEXT as TEXT_COLOR,
+} from "../../grid-theme";
 
-const PADDING = 6;
 const BODY_HEIGHT = TABLE_HEIGHT - HEADER_HEIGHT;
 const BODY_WIDTH = TABLE_WIDTH - ROW_HEADER_WIDTH;
-const HEADER_BACKGROUND = "#e8ebef";
-const TEXT_COLOR = "#222222";
 
 /** Not a grid: the least a pivot needs to scroll, drawing only the visible cells on a canvas */
 function CanvasPivotTable({ rows, columns, setController }: PivotTableProps) {
@@ -38,7 +44,7 @@ function CanvasPivotTable({ rows, columns, setController }: PivotTableProps) {
 
     const draw = () => {
       animationFrameId = null;
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = GRID_BACKGROUND;
       ctx.fillRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
       ctx.font = FONT;
       ctx.textBaseline = "middle";
@@ -60,10 +66,8 @@ function CanvasPivotTable({ rows, columns, setController }: PivotTableProps) {
         x += COLUMN_WIDTH;
       }
       for (let r = firstRow, y = HEADER_HEIGHT - yOffset; y < TABLE_HEIGHT && r < rows.count; r += 1, y += ROW_HEIGHT) {
-        if (r % 2 === 1) {
-          ctx.fillStyle = "#f4f6f8";
-          ctx.fillRect(ROW_HEADER_WIDTH, y, BODY_WIDTH, ROW_HEIGHT);
-        }
+        ctx.fillStyle = GRID_BORDER;
+        ctx.fillRect(ROW_HEADER_WIDTH, y + ROW_HEIGHT - 1, BODY_WIDTH, 1);
         ctx.fillStyle = TEXT_COLOR;
         const rowKey = rows.keyAt(r);
         for (let i = 0, x = ROW_HEADER_WIDTH - xOffset; i < columnKeys.length; i += 1, x += COLUMN_WIDTH) {
@@ -77,22 +81,34 @@ function CanvasPivotTable({ rows, columns, setController }: PivotTableProps) {
       ctx.beginPath();
       ctx.rect(0, HEADER_HEIGHT, ROW_HEADER_WIDTH, BODY_HEIGHT);
       ctx.clip();
-      ctx.fillStyle = HEADER_BACKGROUND;
+      ctx.fillStyle = GRID_BACKGROUND;
       ctx.fillRect(0, HEADER_HEIGHT, ROW_HEADER_WIDTH, BODY_HEIGHT);
-      ctx.fillStyle = TEXT_COLOR;
       ctx.textAlign = "left";
       for (let r = firstRow, y = HEADER_HEIGHT - yOffset; y < TABLE_HEIGHT && r < rows.count; r += 1, y += ROW_HEIGHT) {
+        ctx.fillStyle = GRID_BORDER;
+        ctx.fillRect(0, y + ROW_HEIGHT - 1, ROW_HEADER_WIDTH, 1);
+        ctx.fillStyle = TEXT_COLOR;
         ctx.fillText(indentedRowLabel(rows, r), PADDING, y + ROW_HEIGHT / 2);
       }
       ctx.restore();
+      // The line after the account labels, like AG Grid's pinned column
+      ctx.fillStyle = GRID_BORDER;
+      ctx.fillRect(ROW_HEADER_WIDTH - 1, 0, 1, TABLE_HEIGHT);
+      ctx.font = GRID_HEADER_FONT;
 
       // Column labels
       ctx.save();
       ctx.beginPath();
       ctx.rect(ROW_HEADER_WIDTH, 0, BODY_WIDTH, HEADER_HEIGHT);
       ctx.clip();
-      ctx.fillStyle = HEADER_BACKGROUND;
+      ctx.fillStyle = GRID_HEADER_BACKGROUND;
       ctx.fillRect(ROW_HEADER_WIDTH, 0, BODY_WIDTH, HEADER_HEIGHT);
+      ctx.fillStyle = GRID_BORDER;
+      ctx.fillRect(ROW_HEADER_WIDTH, HEADER_HEIGHT - 1, BODY_WIDTH, 1);
+      for (let x = ROW_HEADER_WIDTH - xOffset + COLUMN_WIDTH; x < TABLE_WIDTH; x += COLUMN_WIDTH) {
+        // A short line between the headers, like AG Grid's resize handles
+        ctx.fillRect(x - 1, HEADER_HEIGHT / 2 - 4, 2, 8);
+      }
       ctx.fillStyle = TEXT_COLOR;
       ctx.textAlign = "right";
       for (
@@ -108,8 +124,11 @@ function CanvasPivotTable({ rows, columns, setController }: PivotTableProps) {
       }
       ctx.restore();
 
-      ctx.fillStyle = HEADER_BACKGROUND;
+      ctx.fillStyle = GRID_HEADER_BACKGROUND;
       ctx.fillRect(0, 0, ROW_HEADER_WIDTH, HEADER_HEIGHT);
+      ctx.fillStyle = GRID_BORDER;
+      ctx.fillRect(0, HEADER_HEIGHT - 1, ROW_HEADER_WIDTH, 1);
+      ctx.fillRect(ROW_HEADER_WIDTH - 1, 0, 1, HEADER_HEIGHT);
       ctx.fillStyle = TEXT_COLOR;
       ctx.textAlign = "left";
       ctx.fillText(CORNER_TEXT, PADDING, HEADER_HEIGHT / 2);
@@ -185,7 +204,11 @@ function CanvasPivotTable({ rows, columns, setController }: PivotTableProps) {
     };
   }, [rows, columns, setController]);
 
-  return <canvas ref={canvasRef} width={TABLE_WIDTH} height={TABLE_HEIGHT} />;
+  return (
+    <div className={GRID_FRAME_CLASS} style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}>
+      <canvas ref={canvasRef} width={TABLE_WIDTH} height={TABLE_HEIGHT} style={{ display: "block" }} />
+    </div>
+  );
 }
 
 export default CanvasPivotTable;

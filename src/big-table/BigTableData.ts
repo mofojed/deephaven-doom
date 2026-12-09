@@ -3,7 +3,7 @@ export const DEFAULT_ROW_COUNT = 1_000_000_000;
 export const ROW_HEIGHT = 20;
 export const HEADER_HEIGHT = 24;
 export const TABLE_HEIGHT = 900;
-export const FONT = "12px Arial, sans-serif";
+export { GRID_FONT as FONT } from "../grid-theme";
 
 export type BigTableColumn = {
   name: string;

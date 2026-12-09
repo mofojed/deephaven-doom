@@ -6,7 +6,6 @@ import {
   GridColumn,
   Item,
   Rectangle,
-  Theme,
 } from "@glideapps/glide-data-grid";
 import "@glideapps/glide-data-grid/dist/index.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -26,6 +25,7 @@ import {
   indentedRowLabel,
   toggleLabel,
 } from "../PivotData";
+import { GLIDE_GRID_THEME, GRID_FRAME_CLASS } from "../../grid-theme";
 
 const VISIBLE_ROWS = Math.floor((TABLE_HEIGHT - HEADER_HEIGHT) / ROW_HEIGHT);
 
@@ -120,10 +120,8 @@ function GlidePivotTable({ rows, columns, setController }: PivotTableProps) {
     return () => setController(null);
   }, [actions, rows, setController]);
 
-  const theme: Partial<Theme> = useMemo(() => ({ baseFontStyle: "12px" }), []);
-
   return (
-    <div ref={containerRef} style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}>
+    <div ref={containerRef} className={GRID_FRAME_CLASS} style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}>
       <DataEditor
         ref={gridRef}
         getCellContent={getCellContent}
@@ -132,7 +130,9 @@ function GlidePivotTable({ rows, columns, setController }: PivotTableProps) {
         freezeColumns={1}
         rowHeight={ROW_HEIGHT}
         headerHeight={HEADER_HEIGHT}
-        theme={theme}
+        theme={GLIDE_GRID_THEME}
+        // Only a line after the account labels, like AG Grid's pinned column
+        verticalBorder={(col) => col === 1}
         onVisibleRegionChanged={onVisibleRegionChanged}
         onCellClicked={([col, row]) => {
           if (col === 0) {

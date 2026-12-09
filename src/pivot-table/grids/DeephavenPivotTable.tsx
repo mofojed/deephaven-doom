@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef } from "react";
 import {
   BoundedAxisRange,
+  BoxCoordinates,
   Coordinate,
   EventHandlerResult,
   Grid,
+  GridColor,
   GridMetricCalculator,
   GridModel,
   GridMouseHandler,
@@ -12,6 +14,7 @@ import {
   GridRenderState,
   GridThemeType,
   ExpandableGridModel,
+  TextCellRenderer,
   getOrThrow,
 } from "@deephaven/grid";
 import {
@@ -30,6 +33,7 @@ import {
   keyDepth,
   rowLabel,
 } from "../PivotData";
+import { DEEPHAVEN_GRID_THEME, GRID_FRAME_CLASS } from "../../grid-theme";
 
 /** The names of the column levels, from the top, shown above the row labels like the pivot plugin's column sources */
 const COLUMN_LEVEL_NAMES = ["Product", "Sub-product", "Variant"];
@@ -155,8 +159,32 @@ class PivotGridModel extends GridModel implements ExpandableGridModel {
   }
 }
 
+/** Draws ▸ and ▾ for the rows that expand, like the other grids, instead of ⊞ and ⊟ */
+class ArrowTreeCellRenderer extends TextCellRenderer {
+  drawTreeMarker(
+    context: CanvasRenderingContext2D,
+    state: GridRenderState,
+    columnX: number,
+    rowY: number,
+    { x1, y1, x2, y2 }: BoxCoordinates,
+    color: GridColor,
+    isExpanded: boolean,
+  ): void {
+    // In the cell font, so the arrows are the same size as in the other grids. The header groups draw their label
+    // after the marker, so leave the context as it was.
+    context.save();
+    context.font = state.theme.font;
+    context.fillStyle = color;
+    context.textAlign = "center";
+    context.fillText(isExpanded ? "▾" : "▸", columnX + (x1 + x2) * 0.5, rowY + (y1 + y2) * 0.5);
+    context.restore();
+  }
+}
+
 /** Draws the header groups like the pivot plugin: left aligned, with a tree marker on the ones that expand */
 class PivotGridRenderer extends GridRenderer {
+  protected textCellRenderer: TextCellRenderer = new ArrowTreeCellRenderer();
+
   drawColumnHeadersAtDepth(
     context: CanvasRenderingContext2D,
     state: GridRenderState,
@@ -371,6 +399,10 @@ function DeephavenPivotTable({ rows, columns, setController }: PivotTableProps) 
 
   const theme = useMemo(
     (): Partial<GridThemeType> => ({
+      ...DEEPHAVEN_GRID_THEME,
+      // Indent the accounts like the other grids, without lines between them
+      treeLineColor: "transparent",
+      treeDepthIndent: 14,
       autoSizeColumns: false,
       autoSizeRows: false,
       rowHeight: ROW_HEIGHT,
@@ -385,7 +417,7 @@ function DeephavenPivotTable({ rows, columns, setController }: PivotTableProps) 
   );
 
   return (
-    <div style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT, position: "relative" }}>
+    <div className={GRID_FRAME_CLASS} style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT, position: "relative" }}>
       <Grid
         ref={gridRef}
         model={model}

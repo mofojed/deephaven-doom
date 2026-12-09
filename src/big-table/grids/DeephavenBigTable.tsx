@@ -10,6 +10,7 @@ import {
   TABLE_WIDTH,
   cellText,
 } from "../BigTableData";
+import { DEEPHAVEN_GRID_THEME, GRID_FRAME_CLASS } from "../../grid-theme";
 
 class BigTableGridModel extends GridModel {
   constructor(private readonly rows: number) {
@@ -65,6 +66,7 @@ function DeephavenBigTable({ rowCount, setController }: BigTableProps) {
 
   const theme = useMemo(
     (): Partial<GridThemeType> => ({
+      ...DEEPHAVEN_GRID_THEME,
       autoSizeColumns: false,
       autoSizeRows: false,
       rowHeight: ROW_HEIGHT,
@@ -76,7 +78,7 @@ function DeephavenBigTable({ rowCount, setController }: BigTableProps) {
   );
 
   return (
-    <div style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT, position: "relative" }}>
+    <div className={GRID_FRAME_CLASS} style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT, position: "relative" }}>
       <Grid ref={gridRef} model={model} metricCalculator={metricCalculator} theme={theme} />
     </div>
   );

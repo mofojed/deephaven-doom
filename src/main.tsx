@@ -10,8 +10,23 @@ import CanvasImage from "./canvas-image/App.tsx";
 import TextDemoPage from "./text-demos/TextDemoPage.tsx";
 import BigTablePage from "./big-table/BigTablePage.tsx";
 import PivotTablePage from "./pivot-table/PivotTablePage.tsx";
+import { setAllMuted } from "./doom/Doom.ts";
 
 import "./index.css";
+
+declare global {
+  interface Window {
+    /** Lets the site mute Doom from outside the iframe */
+    setDoomMuted?: (muted: boolean) => void;
+  }
+}
+
+// When the site shows this page in an iframe, it has its own menu, mute button and FPS counter
+const isEmbedded = window.self !== window.top;
+if (isEmbedded) {
+  document.documentElement.classList.add("embedded");
+  window.setDoomMuted = setAllMuted;
+}
 
 const router = createHashRouter([
   {
@@ -66,7 +81,7 @@ const router = createHashRouter([
 
 createRoot(document.getElementById("root")!).render(
   <>
-    <FPSStats />
+    {!isEmbedded && <FPSStats />}
     <RouterProvider router={router} />
   </>
 );

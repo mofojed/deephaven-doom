@@ -67,6 +67,19 @@ function getDoomKeyCode(event: KeyboardEvent): number {
   }
 }
 
+/** Every running Doom, so they can all be muted at once */
+const runningDooms = new Set<Doom>();
+let allMuted = false;
+
+/**
+ * Mute or unmute every Doom on the page, including ones started later.
+ * The site uses this to mute the page in its iframe.
+ */
+export function setAllMuted(muted: boolean) {
+  allMuted = muted;
+  runningDooms.forEach((doom) => doom.setMuted(muted));
+}
+
 class Doom {
   private readonly onUpdate: (imageData: ImageData) => void;
   private readonly memory: WebAssembly.Memory;
@@ -75,7 +88,7 @@ class Doom {
   private doomInstance: DoomInstance | null = null;
   private audioContext: AudioContext | null = null;
   private audioGain: GainNode | null = null;
-  private muted = false;
+  private muted = allMuted;
   private audioPointer = 0;
   private audioNextTime = 0;
   private audioMutedSince = 0;
@@ -117,6 +130,7 @@ class Doom {
 
     this.startAudio(doomInstance);
     this.startRenderLoop();
+    runningDooms.add(this);
   }
 
   private async createInstance(): Promise<DoomInstance> {
@@ -156,6 +170,7 @@ class Doom {
 
   /** Stop the render loop */
   async stop() {
+    runningDooms.delete(this);
     this.stopRenderLoop();
     this.pendingInstance = null;
     this.audioContext?.close();

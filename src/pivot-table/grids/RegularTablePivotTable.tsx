@@ -12,6 +12,7 @@ import {
   indentedRowLabel,
   toggleLabel,
 } from "../PivotData";
+import { GRID_FRAME_CLASS } from "../../grid-theme";
 
 /**
  * The data listener returns only the cells in view, along both axes, with the accounts as row headers. Expanding
@@ -97,7 +98,7 @@ function RegularTablePivotTable({ rows, columns, setController }: PivotTableProp
   }, [actions, rows, columns, setController]);
 
   return (
-    <div style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT, position: "relative" }}>
+    <div className={`${GRID_FRAME_CLASS} pivot`} style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT, position: "relative" }}>
       <regular-table ref={setTable} />
     </div>
   );
