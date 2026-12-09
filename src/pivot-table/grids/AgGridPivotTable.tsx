@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef } from "react";
 import {
   CellClickedEvent,
+  CellStyleModule,
   ColDef,
+  ColumnApiModule,
   ColumnHeaderClickedEvent,
   GridApi,
   IDatasource,
+  InfiniteRowModelModule,
   ModuleRegistry,
+  ScrollApiModule,
   ValueGetterParams,
-} from "@ag-grid-community/core";
-import styles from "@ag-grid-community/styles/ag-grid.css?inline";
-import quartzStyles from "@ag-grid-community/styles/ag-theme-quartz.css?inline";
-import { AgGridReact } from "@ag-grid-community/react";
-import { InfiniteRowModelModule } from "@ag-grid-community/infinite-row-model";
+} from "ag-grid-community";
+import { AgGridReact } from "ag-grid-react";
 import {
   COLUMN_WIDTH,
   CORNER_TEXT,
@@ -27,9 +28,10 @@ import {
   indentedRowLabel,
   toggleLabel,
 } from "../PivotData";
-import { GRID_FRAME_CLASS } from "../../grid-theme";
+import { AG_GRID_ROWS, AG_GRID_SCROLLING_CELLS, agGridBodyRect } from "../../ag-grid-body";
+import { AG_GRID_FRAME_CLASS, AG_GRID_THEME, GRID_FRAME_CLASS } from "../../grid-theme";
 
-ModuleRegistry.registerModules([InfiniteRowModelModule]);
+ModuleRegistry.registerModules([InfiniteRowModelModule, CellStyleModule, ColumnApiModule, ScrollApiModule]);
 
 const ROW_HEADER_ID = "account";
 
@@ -117,19 +119,17 @@ function AgGridPivotTable({ rows, columns, setController }: PivotTableProps) {
         apiRef.current?.ensureColumnVisible(`${columns.keyAt(column)}`, "start");
       },
       visibleRange() {
-        // getFirstDisplayedRowIndex() includes the buffer rows rendered out of view, so look at what's on screen.
-        // The body viewport scrolls up and down, and the centre columns viewport scrolls sideways.
+        // getFirstDisplayedRowIndex() includes the buffer rows rendered out of view, so look at what's on screen
         const container = containerRef.current;
-        const body = container?.querySelector(".ag-body-viewport")?.getBoundingClientRect();
-        const center = container?.querySelector(".ag-center-cols-viewport")?.getBoundingClientRect();
-        if (container == null || body == null || center == null) {
+        const body = container == null ? null : agGridBodyRect(container);
+        if (container == null || body == null) {
           return null;
         }
         let top = Infinity;
         let bottom = -Infinity;
         let left = Infinity;
         let right = -Infinity;
-        for (const row of container.querySelectorAll(".ag-center-cols-container .ag-row")) {
+        for (const row of container.querySelectorAll(AG_GRID_ROWS)) {
           const rect = row.getBoundingClientRect();
           const index = Number(row.getAttribute("row-index"));
           if (rect.bottom <= body.top || rect.top >= body.bottom || Number.isNaN(index)) {
@@ -137,11 +137,11 @@ function AgGridPivotTable({ rows, columns, setController }: PivotTableProps) {
           }
           top = Math.min(top, index);
           bottom = Math.max(bottom, index);
-          for (const cell of row.querySelectorAll(".ag-cell")) {
+          for (const cell of row.querySelectorAll(AG_GRID_SCROLLING_CELLS)) {
             const cellRect = cell.getBoundingClientRect();
             // aria-colindex counts from 1, and includes the pinned labels
             const column = Number(cell.getAttribute("aria-colindex")) - 2;
-            if (cellRect.right > center.left && cellRect.left < center.right && !Number.isNaN(column)) {
+            if (cellRect.right > body.left && cellRect.left < body.right && !Number.isNaN(column)) {
               left = Math.min(left, column);
               right = Math.max(right, column);
             }
@@ -154,46 +154,38 @@ function AgGridPivotTable({ rows, columns, setController }: PivotTableProps) {
   }, [actions, columns, setController]);
 
   return (
-    <>
-      <style>{styles}</style>
-      <style>{quartzStyles}</style>
-      <div
-        ref={containerRef}
-        className={`ag-theme-quartz ${GRID_FRAME_CLASS}`}
-        style={{
-          width: TABLE_WIDTH,
-          height: TABLE_HEIGHT,
-          ["--ag-cell-horizontal-padding" as string]: "6px",
-          ["--ag-font-size" as string]: "12px",
+    <div
+      ref={containerRef}
+      className={`${GRID_FRAME_CLASS} ${AG_GRID_FRAME_CLASS}`}
+      style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
+    >
+      <AgGridReact
+        theme={AG_GRID_THEME}
+        columnDefs={columnDefs}
+        defaultColDef={defaultColDef}
+        rowModelType="infinite"
+        datasource={datasource}
+        infiniteInitialRowCount={rows.count}
+        cacheBlockSize={100}
+        maxBlocksInCache={10}
+        rowHeight={ROW_HEIGHT}
+        headerHeight={HEADER_HEIGHT}
+        onGridReady={({ api }) => {
+          apiRef.current = api;
         }}
-      >
-        <AgGridReact
-          columnDefs={columnDefs}
-          defaultColDef={defaultColDef}
-          rowModelType="infinite"
-          datasource={datasource}
-          infiniteInitialRowCount={rows.count}
-          cacheBlockSize={100}
-          maxBlocksInCache={10}
-          rowHeight={ROW_HEIGHT}
-          headerHeight={HEADER_HEIGHT}
-          onGridReady={({ api }) => {
-            apiRef.current = api;
-          }}
-          onCellClicked={({ column, rowIndex }: CellClickedEvent) => {
-            if (column.getColId() === ROW_HEADER_ID && rowIndex != null) {
-              actions.toggleRow(rowIndex);
-            }
-          }}
-          onColumnHeaderClicked={({ api, column }: ColumnHeaderClickedEvent) => {
-            if ("getColId" in column && column.getColId() !== ROW_HEADER_ID) {
-              // The first displayed column is the pinned labels
-              actions.toggleColumn(api.getAllDisplayedColumns().indexOf(column) - 1);
-            }
-          }}
-        />
-      </div>
-    </>
+        onCellClicked={({ column, rowIndex }: CellClickedEvent) => {
+          if (column.getColId() === ROW_HEADER_ID && rowIndex != null) {
+            actions.toggleRow(rowIndex);
+          }
+        }}
+        onColumnHeaderClicked={({ api, column }: ColumnHeaderClickedEvent) => {
+          if ("getColId" in column && column.getColId() !== ROW_HEADER_ID) {
+            // The first displayed column is the pinned labels
+            actions.toggleColumn(api.getAllDisplayedColumns().indexOf(column) - 1);
+          }
+        }}
+      />
+    </div>
   );
 }
 

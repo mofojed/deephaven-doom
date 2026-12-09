@@ -1,13 +1,20 @@
 import { useEffect, useMemo, useRef } from "react";
-import { ColDef, ModuleRegistry } from "@ag-grid-community/core";
-import styles from "@ag-grid-community/styles/ag-grid.css?inline";
-import { AgGridReact } from "@ag-grid-community/react";
-import { ClientSideRowModelModule } from "@ag-grid-community/client-side-row-model";
-import { CELL_HEIGHT, CELL_WIDTH } from "../TextFrame";
+import {
+  CellStyleModule,
+  ClientSideRowModelModule,
+  ColDef,
+  ModuleRegistry,
+  RenderApiModule,
+} from "ag-grid-community";
+import { AgGridReact } from "ag-grid-react";
+import { CELL_HEIGHT, CELL_WIDTH, FONT_FAMILY, FONT_SIZE } from "../TextFrame";
+import { AG_GRID_UNSTYLED_THEME } from "../../grid-theme";
 import { TextGridProps } from "./TextGridProps";
 import "./TextGrids.css";
 
-ModuleRegistry.registerModules([ClientSideRowModelModule]);
+ModuleRegistry.registerModules([ClientSideRowModelModule, CellStyleModule, RenderApiModule]);
+
+const theme = AG_GRID_UNSTYLED_THEME.withParams({ fontFamily: FONT_FAMILY, fontSize: FONT_SIZE });
 
 function AgGridTextGrid({ frame, setRenderer }: TextGridProps) {
   const gridRef = useRef<AgGridReact>(null);
@@ -31,6 +38,8 @@ function AgGridTextGrid({ frame, setRenderer }: TextGridProps) {
       Array.from({ length: columns }, (_, c) => ({
         field: `${c}`,
         width: CELL_WIDTH,
+        // AG Grid won't make a column narrower than its minimum, 36 px by default
+        minWidth: CELL_WIDTH,
         cellStyle: (params) => {
           const i = (params.rowIndex ?? 0) * columns + c;
           return {
@@ -56,25 +65,19 @@ function AgGridTextGrid({ frame, setRenderer }: TextGridProps) {
   }, [columns, frame, rowData, rows, setRenderer]);
 
   return (
-    <>
-      <style>{styles}</style>
-      <div
-        className="text-grid-ag"
-        // headerHeight={0} still leaves a 1px header, so make room for it to fit every row without scroll bars
-        style={{ width: columns * CELL_WIDTH, height: rows * CELL_HEIGHT + 1 }}
-      >
-        <AgGridReact
-          ref={gridRef}
-          rowData={rowData}
-          columnDefs={colDefs}
-          rowHeight={CELL_HEIGHT}
-          headerHeight={0}
-          // The columns fit exactly, so never show a horizontal scroll bar
-          suppressHorizontalScroll
-          suppressCellFocus
-        />
-      </div>
-    </>
+    <div className="text-grid-ag" style={{ width: columns * CELL_WIDTH, height: rows * CELL_HEIGHT }}>
+      <AgGridReact
+        ref={gridRef}
+        theme={theme}
+        rowData={rowData}
+        columnDefs={colDefs}
+        rowHeight={CELL_HEIGHT}
+        headerHeight={0}
+        // The columns fit exactly, so never show a horizontal scroll bar
+        suppressHorizontalScroll
+        suppressCellFocus
+      />
+    </div>
   );
 }
 

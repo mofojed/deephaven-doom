@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router";
 import { DEMOS } from "./demos";
 import { GRIDS, TextGrid } from "./grids";
 import { Renderer } from "./grids/TextGridProps";

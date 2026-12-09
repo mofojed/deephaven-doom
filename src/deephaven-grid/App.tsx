@@ -13,6 +13,8 @@ function App() {
     gridRef.current?.forceUpdate();
   }, []);
   const model = useMemo(
+    // onUpdate only reads the ref when Doom draws a frame, after rendering
+    // eslint-disable-next-line react-hooks/refs
     () => new DoomGridModel({ width, height, onUpdate }),
     [onUpdate]
   );

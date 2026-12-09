@@ -49,6 +49,8 @@ function App() {
         return {
           num_columns: width,
           num_rows: height,
+          // It measures rows from a cell with a line of text in it, which is taller than these
+          row_height: pixelSize,
           data,
         };
       });

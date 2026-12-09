@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef } from "react";
 import "regular-table";
 import { RegularTableElement } from "regular-table";
 import "regular-table/dist/css/material.css";
-import { BigTableProps, COLUMNS, TABLE_HEIGHT, TABLE_WIDTH, cellText } from "../BigTableData";
+import { BigTableProps, COLUMNS, ROW_HEIGHT, TABLE_HEIGHT, TABLE_WIDTH, cellText } from "../BigTableData";
 import { GRID_FRAME_CLASS } from "../../grid-theme";
+import { scrollRegularTableToCell } from "../../regular-table-scroll";
 
 const COLUMN_HEADERS = COLUMNS.map(({ name }) => [name]);
 
@@ -37,9 +38,9 @@ function RegularTableBigTable({ rowCount, setController }: BigTableProps) {
       // Align each column like the other grids, numbers on the right
       table.addStyleListener(() => {
         for (const cell of table.querySelectorAll<HTMLTableCellElement>("td, thead th")) {
-          const x = table.getMeta(cell)?.x;
-          if (x != null) {
-            cell.style.textAlign = COLUMNS[x].align;
+          const meta = table.getMeta(cell);
+          if (meta?.type === "body" || meta?.type === "column_header") {
+            cell.style.textAlign = COLUMNS[meta.x].align;
           }
         }
       });
@@ -51,7 +52,12 @@ function RegularTableBigTable({ rowCount, setController }: BigTableProps) {
   useEffect(() => {
     setController({
       scrollToRow(row) {
-        tableRef.current?.scrollToCell(0, row, COLUMNS.length, rowCount);
+        const table = tableRef.current;
+        if (table != null) {
+          const visible = visibleRef.current;
+          const visibleRows = visible == null ? 0 : visible.bottom - visible.top + 1;
+          scrollRegularTableToCell(table, 0, row, { rowCount, rowHeight: ROW_HEIGHT, visibleRows });
+        }
       },
       visibleRows: () => visibleRef.current,
     });

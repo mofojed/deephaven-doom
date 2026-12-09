@@ -1,5 +1,5 @@
 import { ComponentType, useCallback, useRef } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router";
 import { BigTableController, BigTableProps, DEFAULT_ROW_COUNT } from "./BigTableData";
 import AgGridBigTable from "./grids/AgGridBigTable";
 import CanvasBigTable from "./grids/CanvasBigTable";

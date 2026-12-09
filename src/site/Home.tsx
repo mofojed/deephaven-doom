@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import BenchFrame from "./BenchFrame";
 import Benchmarks from "./Benchmarks";
 import {
@@ -251,12 +251,12 @@ function Demo({ selection, onSelect, muted, onToggleMute }: DemoProps) {
   // Apply the mute setting to each page as it loads, and whenever it changes
   const pageRef = useRef<Window | null>(null);
   const mutedRef = useRef(muted);
-  mutedRef.current = muted;
   const handlePageLoad = useCallback((page: Window) => {
     pageRef.current = page;
     page.setDoomMuted?.(mutedRef.current);
   }, []);
   useEffect(() => {
+    mutedRef.current = muted;
     pageRef.current?.setDoomMuted?.(muted);
   }, [muted]);
 

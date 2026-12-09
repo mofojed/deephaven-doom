@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef } from "react";
-import { ColDef, GridApi, IDatasource, ModuleRegistry } from "@ag-grid-community/core";
-import styles from "@ag-grid-community/styles/ag-grid.css?inline";
-import quartzStyles from "@ag-grid-community/styles/ag-theme-quartz.css?inline";
-import { AgGridReact } from "@ag-grid-community/react";
-import { InfiniteRowModelModule } from "@ag-grid-community/infinite-row-model";
+import {
+  ColDef,
+  GridApi,
+  IDatasource,
+  InfiniteRowModelModule,
+  ModuleRegistry,
+  ScrollApiModule,
+} from "ag-grid-community";
+import { AgGridReact } from "ag-grid-react";
 import {
   BigTableProps,
   COLUMNS,
@@ -13,9 +17,10 @@ import {
   TABLE_WIDTH,
   cellText,
 } from "../BigTableData";
-import { GRID_FRAME_CLASS } from "../../grid-theme";
+import { AG_GRID_ROWS, agGridBodyRect } from "../../ag-grid-body";
+import { AG_GRID_FRAME_CLASS, AG_GRID_THEME, GRID_FRAME_CLASS } from "../../grid-theme";
 
-ModuleRegistry.registerModules([InfiniteRowModelModule]);
+ModuleRegistry.registerModules([InfiniteRowModelModule, ScrollApiModule]);
 
 /** Uses the infinite row model, which asks for blocks of rows as they scroll into view */
 function AgGridBigTable({ rowCount, setController }: BigTableProps) {
@@ -59,16 +64,16 @@ function AgGridBigTable({ rowCount, setController }: BigTableProps) {
       visibleRows() {
         // getFirstDisplayedRowIndex() includes the buffer rows rendered out of view, so look at what's on screen
         const container = containerRef.current;
-        const viewport = container?.querySelector(".ag-body-viewport")?.getBoundingClientRect();
-        if (container == null || viewport == null) {
+        const body = container == null ? null : agGridBodyRect(container);
+        if (container == null || body == null) {
           return null;
         }
         let top = Infinity;
         let bottom = -Infinity;
-        for (const row of container.querySelectorAll(".ag-center-cols-container .ag-row")) {
+        for (const row of container.querySelectorAll(AG_GRID_ROWS)) {
           const rect = row.getBoundingClientRect();
           const index = Number(row.getAttribute("row-index"));
-          if (rect.bottom > viewport.top && rect.top < viewport.bottom && !Number.isNaN(index)) {
+          if (rect.bottom > body.top && rect.top < body.bottom && !Number.isNaN(index)) {
             top = Math.min(top, index);
             bottom = Math.max(bottom, index);
           }
@@ -80,35 +85,26 @@ function AgGridBigTable({ rowCount, setController }: BigTableProps) {
   }, [setController]);
 
   return (
-    <>
-      <style>{styles}</style>
-      <style>{quartzStyles}</style>
-      <div
-        ref={containerRef}
-        className={`ag-theme-quartz ${GRID_FRAME_CLASS}`}
-        style={{
-          width: TABLE_WIDTH,
-          height: TABLE_HEIGHT,
-          // The default padding cuts off the numbers in the narrower columns
-          ["--ag-cell-horizontal-padding" as string]: "6px",
-          ["--ag-font-size" as string]: "12px",
+    <div
+      ref={containerRef}
+      className={`${GRID_FRAME_CLASS} ${AG_GRID_FRAME_CLASS}`}
+      style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
+    >
+      <AgGridReact
+        theme={AG_GRID_THEME}
+        columnDefs={columnDefs}
+        rowModelType="infinite"
+        datasource={datasource}
+        infiniteInitialRowCount={rowCount}
+        cacheBlockSize={100}
+        maxBlocksInCache={10}
+        rowHeight={ROW_HEIGHT}
+        headerHeight={HEADER_HEIGHT}
+        onGridReady={({ api }) => {
+          apiRef.current = api;
         }}
-      >
-        <AgGridReact
-          columnDefs={columnDefs}
-          rowModelType="infinite"
-          datasource={datasource}
-          infiniteInitialRowCount={rowCount}
-          cacheBlockSize={100}
-          maxBlocksInCache={10}
-          rowHeight={ROW_HEIGHT}
-          headerHeight={HEADER_HEIGHT}
-          onGridReady={({ api }) => {
-            apiRef.current = api;
-          }}
-        />
-      </div>
-    </>
+      />
+    </div>
   );
 }
 

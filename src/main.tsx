@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
-import { Navigate, RouterProvider, createHashRouter } from "react-router-dom";
-import FPSStats from "react-fps-stats";
+import { Navigate, RouterProvider, createHashRouter } from "react-router";
+import fpsStats from "react-fps-stats";
 import DeephavenApp from "./deephaven-grid/App.tsx";
 import AgGridApp from "./ag-grid/App.tsx";
 import GlideGridApp from "./glide-grid/App.tsx";
@@ -13,6 +13,8 @@ import PivotTablePage from "./pivot-table/PivotTablePage.tsx";
 import { setAllMuted } from "./doom/Doom.ts";
 
 import "./index.css";
+
+const FPSStats = fpsStats.default;
 
 declare global {
   interface Window {

@@ -29,11 +29,11 @@ function RegularTableTextGrid({ frame, setRenderer }: TextGridProps) {
       });
       table.addStyleListener(() => {
         for (const td of table.querySelectorAll("td")) {
-          const { x, y } = table.getMeta(td);
-          if (x == null || y == null) {
+          const meta = table.getMeta(td);
+          if (meta?.type !== "body") {
             continue;
           }
-          const i = y * columns + x;
+          const i = meta.y * columns + meta.x;
           td.style.color = frame.colors[i];
           td.style.backgroundColor = frame.backgrounds[i];
         }

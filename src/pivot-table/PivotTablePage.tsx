@@ -1,5 +1,5 @@
 import { ComponentType, useCallback, useMemo, useRef } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router";
 import { CHILD_COUNT, DEFAULT_PIVOT_SIZE, PIVOT_SIZES, PivotAxis, PivotController, PivotTableProps } from "./PivotData";
 import AgGridPivotTable from "./grids/AgGridPivotTable";
 import CanvasPivotTable from "./grids/CanvasPivotTable";

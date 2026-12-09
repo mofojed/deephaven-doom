@@ -1,5 +1,6 @@
 import type { GridThemeType } from "@deephaven/grid";
 import type { Theme } from "@glideapps/glide-data-grid";
+import { createTheme, themeQuartz } from "ag-grid-community";
 
 /**
  * AG Grid's default theme, quartz, which every grid on the scrolling and pivot pages copies, so they
@@ -24,6 +25,25 @@ export const GRID_SELECTED_HOVER = "#d3eafd";
 export const GRID_PADDING = 6;
 
 export const GRID_FRAME_CLASS = "quartz-like";
+/** Also on AG Grid's container, which draws its own border */
+export const AG_GRID_FRAME_CLASS = "ag-grid-frame";
+
+/** Quartz itself, for AG Grid. The default padding cuts off the numbers in the narrower columns. */
+export const AG_GRID_THEME = themeQuartz.withParams({ fontSize: 12, cellHorizontalPadding: GRID_PADDING });
+
+/**
+ * AG Grid's own styles without a look of their own, for the Doom and text pages, which colour every cell themselves:
+ * the page's background, and no borders or padding.
+ */
+export const AG_GRID_UNSTYLED_THEME = createTheme().withParams({
+  backgroundColor: "transparent",
+  wrapperBorder: false,
+  wrapperBorderRadius: 0,
+  headerRowBorder: false,
+  headerColumnResizeHandleColor: "transparent",
+  rowBorder: false,
+  cellHorizontalPadding: 0,
+});
 
 /** The theme for @deephaven/grid */
 export const DEEPHAVEN_GRID_THEME: Partial<GridThemeType> = {

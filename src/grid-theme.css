@@ -10,7 +10,7 @@
 }
 
 /* AG Grid draws its own border, and the page centres text, which AG Grid's cells would inherit */
-.quartz-like.ag-theme-quartz {
+.quartz-like.ag-grid-frame {
   box-shadow: none;
 }
 

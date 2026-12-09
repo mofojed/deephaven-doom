@@ -5,6 +5,7 @@ import "regular-table/dist/css/material.css";
 import {
   PivotRange,
   PivotTableProps,
+  ROW_HEIGHT,
   TABLE_HEIGHT,
   TABLE_WIDTH,
   cellText,
@@ -13,6 +14,7 @@ import {
   toggleLabel,
 } from "../PivotData";
 import { GRID_FRAME_CLASS } from "../../grid-theme";
+import { scrollRegularTableToCell } from "../../regular-table-scroll";
 
 /**
  * The data listener returns only the cells in view, along both axes, with the accounts as row headers. Expanding
@@ -75,9 +77,9 @@ function RegularTablePivotTable({ rows, columns, setController }: PivotTableProp
       table.addEventListener("click", (event) => {
         const cell = (event.target as HTMLElement).closest<HTMLTableCellElement>("td, th");
         const meta = cell == null ? undefined : table.getMeta(cell);
-        if (meta?.row_header_x != null && meta.y != null) {
+        if (meta?.type === "row_header") {
           actions.toggleRow(meta.y);
-        } else if (meta?.column_header_y != null && meta.x != null) {
+        } else if (meta?.type === "column_header") {
           actions.toggleColumn(meta.x);
         }
       });
@@ -90,7 +92,12 @@ function RegularTablePivotTable({ rows, columns, setController }: PivotTableProp
     setController({
       ...actions,
       scrollToCell(row, column) {
-        tableRef.current?.scrollToCell(column, row, columns.count, rows.count);
+        const table = tableRef.current;
+        if (table != null) {
+          const visible = visibleRef.current;
+          const visibleRows = visible == null ? 0 : visible.bottom - visible.top + 1;
+          scrollRegularTableToCell(table, column, row, { rowCount: rows.count, rowHeight: ROW_HEIGHT, visibleRows });
+        }
       },
       visibleRange: () => visibleRef.current,
     });

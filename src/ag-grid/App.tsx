@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef } from "react";
-import { ColDef, ModuleRegistry } from "@ag-grid-community/core";
-import styles from "@ag-grid-community/styles/ag-grid.css?inline"; // Core CSS
-import quartzStyles from "@ag-grid-community/styles/ag-theme-quartz.css?inline"; // Theme
-import { AgGridReact } from "@ag-grid-community/react";
-import { ClientSideRowModelModule } from "@ag-grid-community/client-side-row-model";
+import {
+  CellStyleModule,
+  ClientSideRowModelModule,
+  ColDef,
+  ModuleRegistry,
+  RenderApiModule,
+} from "ag-grid-community";
+import { AgGridReact } from "ag-grid-react";
 import Doom from "../doom/Doom";
-ModuleRegistry.registerModules([ClientSideRowModelModule]);
+import { AG_GRID_UNSTYLED_THEME } from "../grid-theme";
+ModuleRegistry.registerModules([ClientSideRowModelModule, CellStyleModule, RenderApiModule]);
 
 const width = 160;
 const height = 100;
@@ -33,6 +37,8 @@ function App() {
       headerName: ``,
       field: `${i}`,
       width: pixelSize,
+      // AG Grid won't make a column narrower than its minimum, 36 px by default
+      minWidth: pixelSize,
       cellStyle: (params) => {
         const value = params.value;
         return {
@@ -76,26 +82,22 @@ function App() {
   );
 
   return (
-    <>
-      <style>{styles}</style>
-      <style>{quartzStyles}</style>
-      <div
-        style={{
-          width: width * pixelSize + headerSize,
-          // Room for AG Grid's 1px borders, so every row fits without a scroll bar
-          height: height * pixelSize + headerSize + 2,
-          position: "relative",
-        }}
-      >
-        <AgGridReact
-          ref={gridRef}
-          rowData={rowData}
-          columnDefs={colDefs}
-          rowHeight={pixelSize}
-          headerHeight={headerSize}
-        />
-      </div>
-    </>
+    <div
+      style={{
+        width: width * pixelSize + headerSize,
+        height: height * pixelSize + headerSize,
+        position: "relative",
+      }}
+    >
+      <AgGridReact
+        ref={gridRef}
+        theme={AG_GRID_UNSTYLED_THEME}
+        rowData={rowData}
+        columnDefs={colDefs}
+        rowHeight={pixelSize}
+        headerHeight={headerSize}
+      />
+    </div>
   );
 }
 

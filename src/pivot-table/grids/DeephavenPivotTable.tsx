@@ -307,7 +307,7 @@ class PivotGridRenderer extends GridRenderer {
 class PivotHeaderMouseHandler extends GridMouseHandler {
   constructor(
     private readonly model: PivotGridModel,
-    private readonly toggleColumn: (column: number) => void,
+    private readonly columns: PivotAxis,
   ) {
     super(100);
   }
@@ -335,7 +335,9 @@ class PivotHeaderMouseHandler extends GridMouseHandler {
     if (group == null) {
       return false;
     }
-    this.toggleColumn(group.start - 1);
+    if (this.columns.toggle(group.start - 1)) {
+      grid.forceUpdate();
+    }
     return true;
   }
 }
@@ -351,14 +353,7 @@ function DeephavenPivotTable({ rows, columns, setController }: PivotTableProps) 
     [],
   );
 
-  const mouseHandlers = useMemo(() => {
-    const toggleColumn = (column: number) => {
-      if (columns.toggle(column)) {
-        gridRef.current?.forceUpdate();
-      }
-    };
-    return [new PivotHeaderMouseHandler(model, toggleColumn)];
-  }, [model, columns]);
+  const mouseHandlers = useMemo(() => [new PivotHeaderMouseHandler(model, columns)], [model, columns]);
   const renderer = useMemo(() => new PivotGridRenderer(), []);
 
   useEffect(() => {

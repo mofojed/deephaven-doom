@@ -4,20 +4,7 @@
   font-size: 13px;
 }
 
-.text-grid-ag .ag-root-wrapper {
-  border: none;
-  border-radius: 0;
-  background-color: #000000;
-}
-
-.text-grid-ag .ag-row {
-  background-color: transparent;
-  border: none;
-}
-
 .text-grid-ag .ag-cell {
-  padding: 0;
-  border: none;
   text-align: center;
   line-height: 18px;
   overflow: hidden;
