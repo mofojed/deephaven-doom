@@ -90,13 +90,14 @@ function TextBenchmarks({ selection, onRun }: SectionProps) {
     <section id="bench-text" className="bench-section">
       <h3>Text benchmarks</h3>
       <p>
-        Five animations that write a coloured character into every cell of a 100 × 50 grid, every frame. Several grids hit
+        Animations that write a coloured character into every cell of a 100 × 50 grid, every frame. Several grids hit
         the 60 FPS cap, so this measures how long the main thread was busy instead. "No grid" is the animation on its
-        own. The order barely changes from one animation to the next, so the chart starts with the average.
+        own. The order barely changes from one animation to the next, so the chart starts with the average of them all.
+        ASCII Doom and Doom dots only change 35 times a second, as fast as Doom draws.
       </p>
       <div className="charts">
         <BarChart
-          title={demo == null ? "Main thread time per frame, averaged over the five animations" : `Main thread time per frame, ${demo.name}`}
+          title={demo == null ? `Main thread time per frame, averaged over ${demos.length} animations` : `Main thread time per frame, ${demo.name}`}
           controls={
             <ChartPicker
               label="Animation"

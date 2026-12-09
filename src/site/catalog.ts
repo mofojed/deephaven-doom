@@ -110,13 +110,13 @@ export const SUITES: Suite[] = [
     variantLabel: "Demo",
     defaultVariant: "doom-ascii",
     variants: [
-      { id: "doom-ascii", name: "ASCII Doom", note: "Playable Doom in characters, picked by each pixel's brightness. Just for fun, not benchmarked." },
+      { id: "doom-ascii", name: "ASCII Doom", note: "Playable Doom in characters, picked by each pixel's brightness. Doom only draws 35 frames a second." },
       { id: "terminal", name: "Market terminal", note: "100 price ticks a second, flashing green and red, with sparklines and a news crawl. The closest thing here to a normal grid." },
       { id: "plasma", name: "ASCII plasma", note: "The old demoscene plasma in rainbow characters. Every cell changes every frame." },
       { id: "matrix", name: "Matrix rain", note: "Green katakana falling down each column. Most cells are blank." },
       { id: "donut", name: "Spinning donut", note: "A shaded torus tumbling in 3D. The maths alone takes about 7 ms a frame." },
       { id: "fire", name: "Doom fire", note: "The fire from the PlayStation port of Doom, which burns out and relights every 11 seconds." },
-      { id: "doom-dots", name: "Doom dots", note: "Playable Doom with a coloured dot in every cell, like an LED wall. Just for fun, not benchmarked." },
+      { id: "doom-dots", name: "Doom dots", note: "Playable Doom with a coloured dot in every cell, like an LED wall. Doom only draws 35 frames a second." },
     ],
     grids: [
       {

@@ -59,7 +59,7 @@ export const doomAscii: TextDemo = {
   name: "ASCII Doom",
   description:
     "Doom, playable, with each cell a character picked by the brightness of the pixel under it and coloured like that pixel. Click the grid, then use the arrow keys, Ctrl to shoot and Space to open doors.",
-  benchmark: false,
+  benchmark: true,
   create: (frame) =>
     // Even the darkest pixels get a dot, so the walls don't disappear
     createDoomText(frame, (luminance) => rampChar(RAMP, 0.1 + luminance * 1.6)),
@@ -70,6 +70,6 @@ export const doomDots: TextDemo = {
   name: "Doom dots",
   description:
     "Doom, playable, drawn with a coloured ● bullet in every cell instead of a cell background, like an LED wall. Click the grid, then use the arrow keys, Ctrl to shoot and Space to open doors.",
-  benchmark: false,
+  benchmark: true,
   create: (frame) => createDoomText(frame, () => "●"),
 };

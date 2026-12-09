@@ -95,7 +95,7 @@ Each demo is drawn in each of these:
 | [Canvas, fillText](src/text-demos/grids/CanvasTextGrid.tsx) (baseline) | `canvas`        | Not a grid: `fillText` for each cell straight onto a canvas.                                                                                                                                                            |
 | [No grid](src/text-demos/grids/NoTextGrid.tsx) (baseline)              | `none`          | Draws nothing, to show how long the demo itself takes.                                                                                                                                                                  |
 
-The demos animate by the clock, so a slow grid skips frames rather than slowing the demo down. Doom runs at its own speed, as on the other pages. The Doom demos aren't benchmarked.
+The demos animate by the clock, so a slow grid skips frames rather than slowing the demo down. Doom runs at its own speed, as on the other pages, so the Doom demos only change 35 times a second.
 
 To add a demo, add a `TextDemo` to [src/text-demos/demos](src/text-demos/demos) and list it in `DEMOS` in [src/text-demos/demos/index.ts](src/text-demos/demos/index.ts). It gets a `TextFrame`, the characters, colours and backgrounds of every cell, and changes it on each frame. `animated()` in [src/text-demos/TextDemo.ts](src/text-demos/TextDemo.ts) calls an update function once per animation frame. To add a grid, add a component that takes `TextGridProps` to [src/text-demos/grids](src/text-demos/grids) and list it in `GRIDS` in [src/text-demos/grids/index.ts](src/text-demos/grids/index.ts). To benchmark them, add them to `TEXT_DEMOS` or `TEXT_GRIDS` in [scripts/benchmark.mjs](scripts/benchmark.mjs).
 
@@ -167,15 +167,19 @@ Doom runs at 35 tics per second and only draws a new frame after a tic, so it dr
 
 Each [text demo](#text-demos) draws 5,000 cells of coloured text a frame. Each entry shows the FPS, and in brackets the main thread time per frame: the time the browser's main thread spent running scripts, styling, laying out and painting, divided by the number of frames. Lower is better, and it shows how much room a grid leaves at 60 FPS, where a frame lasts 16.7 ms. It includes the time the demo takes to make each frame, shown by "No grid".
 
-| Demo            | @deephaven/grid |        AG Grid | Glide Data Grid |  regular-table | Canvas, fillText (baseline) | No grid (baseline) |
-| --------------- | --------------: | -------------: | --------------: | -------------: | --------------------------: | -----------------: |
-| Matrix rain     |   60.0 (8.5 ms) | 14.8 (68.2 ms) |   60.0 (4.3 ms) | 14.7 (68.6 ms) |               60.0 (4.0 ms) |      60.0 (0.3 ms) |
-| ASCII plasma    |  59.3 (15.7 ms) | 10.5 (96.2 ms) |  58.4 (10.7 ms) | 10.8 (93.9 ms) |               60.0 (8.2 ms) |      60.0 (0.9 ms) |
-| Spinning donut  |  60.0 (10.7 ms) | 13.6 (74.0 ms) |   60.0 (9.1 ms) | 13.6 (74.4 ms) |               60.0 (8.8 ms) |      60.0 (7.1 ms) |
-| Doom fire       |   60.0 (8.8 ms) | 13.3 (76.1 ms) |   60.0 (5.9 ms) | 13.4 (75.8 ms) |               60.0 (6.7 ms) |      60.0 (0.4 ms) |
-| Market terminal |   60.0 (9.7 ms) | 16.4 (61.4 ms) |   60.0 (2.9 ms) | 16.3 (62.1 ms) |               60.0 (9.3 ms) |      60.0 (0.6 ms) |
+| Demo            | @deephaven/grid |         AG Grid | Glide Data Grid |  regular-table | Canvas, fillText (baseline) | No grid (baseline) |
+| --------------- | --------------: | --------------: | --------------: | -------------: | --------------------------: | -----------------: |
+| Matrix rain     |   60.0 (8.5 ms) |  14.8 (68.2 ms) |   60.0 (4.3 ms) | 14.7 (68.6 ms) |               60.0 (4.0 ms) |      60.0 (0.3 ms) |
+| ASCII plasma    |  59.3 (15.7 ms) |  10.5 (96.2 ms) |  58.4 (10.7 ms) | 10.8 (93.9 ms) |               60.0 (8.2 ms) |      60.0 (0.9 ms) |
+| Spinning donut  |  60.0 (10.7 ms) |  13.6 (74.0 ms) |   60.0 (9.1 ms) | 13.6 (74.4 ms) |               60.0 (8.8 ms) |      60.0 (7.1 ms) |
+| Doom fire       |   60.0 (8.8 ms) |  13.3 (76.1 ms) |   60.0 (5.9 ms) | 13.4 (75.8 ms) |               60.0 (6.7 ms) |      60.0 (0.4 ms) |
+| Market terminal |   60.0 (9.7 ms) |  16.4 (61.4 ms) |   60.0 (2.9 ms) | 16.3 (62.1 ms) |               60.0 (9.3 ms) |      60.0 (0.6 ms) |
+| ASCII Doom      |  60.0 (10.1 ms) | 10.0 (101.8 ms) |   60.0 (8.6 ms) | 10.3 (98.8 ms) |               60.0 (8.6 ms) |      60.0 (2.0 ms) |
+| Doom dots       |   60.0 (9.7 ms) |  12.7 (79.5 ms) |   60.0 (8.6 ms) | 14.1 (71.9 ms) |               60.0 (8.9 ms) |      60.0 (1.9 ms) |
 
-The canvas based grids keep up with most demos at 60 FPS, while the DOM based grids, AG Grid and regular-table, manage 10 to 16 FPS. They spend 60 to 100 ms a frame updating 5,000 DOM cells, and slow down most on the plasma, where every cell changes every frame.
+The canvas based grids keep up with most demos at 60 FPS, while the DOM based grids, AG Grid and regular-table, manage 10 to 16 FPS. They spend 60 to 100 ms a frame updating 5,000 DOM cells, and slow down most on the plasma and ASCII Doom, where most cells change every frame.
+
+ASCII Doom and Doom dots play Doom, which only draws 35 new frames a second, so the other grids spend about 9 to 10 ms a frame on them, with Glide Data Grid costing the same as the canvas baseline, since most cells change. They were measured in a separate run of those two demos, after the others, and @deephaven/grid on Doom dots was measured once more on its own.
 
 Glide Data Grid is the cheapest grid on every demo, because it only redraws the cells passed to `updateCells()`. When few cells change, it costs about the same as the canvas baseline, which redraws every cell, on the matrix rain, and a third as much on the market terminal. On the plasma, where every cell changes, it costs about 2.5 ms more than the baseline.
 
@@ -270,8 +274,10 @@ npm run benchmark
 | `BASE_URL`         | `http://localhost:4173/deephaven-doom/bench.html` | The pages to test                                                                                                                                                       |
 | `SUITE`            | `all`                                             | Which pages to benchmark: `doom`, `text`, `scroll`, `pivot` or `all`                                                                                                    |
 | `RUNS`             | `3`                                               | Runs per page                                                                                                                                                           |
-| `WARMUP_MS`        | `8000`                                            | How long the Doom demo plays before measuring                                                                                                                           |
-| `TEXT_WARMUP_MS`   | `3000`                                            | How long a text demo runs before measuring                                                                                                                              |
+| `WARMUP_MS`        | `8000`                                            | How long the Doom demo plays before measuring, on the Doom pages and the Doom text demos                                                                                |
+| `TEXT_WARMUP_MS`   | `3000`                                            | How long the other text demos run before measuring                                                                                                                      |
+| `TEXT_DEMOS`       | All of them                                       | The text demos to benchmark, as a comma-separated list of IDs, e.g. `doom-ascii,doom-dots`                                                                              |
+| `TEXT_GRIDS`       | All of them                                       | The text demo grids to benchmark, as a comma-separated list of IDs, e.g. `deephaven,glide-grid`                                                                         |
 | `SCROLL_ROWS`      | `1000000000`                                      | Rows in the scrolling tables                                                                                                                                            |
 | `PIVOT_SIZES`      | `1000,10000,100000,1000000`                       | The sizes N of the N × N pivots                                                                                                                                         |
 | `PIVOT_TIMEOUT_MS` | `120000`                                          | How long to wait for a pivot to show its first cells, or to expand, before giving up on it. If an expand times out, the rest of that grid's expanding tests are skipped |

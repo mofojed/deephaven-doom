@@ -23,14 +23,18 @@ const PAGES = [
   { route: "/canvas-image", name: "Canvas, putImageData (baseline)" },
 ];
 
-// The text demos and grids in src/text-demos, at #/text/<demo>/<grid>. The Doom text demos aren't benchmarked.
+// The text demos and grids in src/text-demos, at #/text/<demo>/<grid>. The Doom ones warm up like the Doom pages, so the
+// game has loaded and is playing its title demo. Set TEXT_DEMOS or TEXT_GRIDS to a comma-separated list of IDs to run
+// only those.
 const TEXT_DEMOS = [
   { id: "matrix", name: "Matrix rain" },
   { id: "plasma", name: "ASCII plasma" },
   { id: "donut", name: "Spinning donut" },
   { id: "fire", name: "Doom fire" },
   { id: "terminal", name: "Market terminal" },
-];
+  { id: "doom-ascii", name: "ASCII Doom", warmupMs: WARMUP_MS },
+  { id: "doom-dots", name: "Doom dots", warmupMs: WARMUP_MS },
+].filter(({ id }) => process.env.TEXT_DEMOS == null || process.env.TEXT_DEMOS.split(",").includes(id));
 const TEXT_GRIDS = [
   { id: "deephaven", name: "@deephaven/grid" },
   { id: "ag-grid", name: "AG Grid" },
@@ -38,7 +42,7 @@ const TEXT_GRIDS = [
   { id: "regular-table", name: "regular-table" },
   { id: "canvas", name: "Canvas, fillText (baseline)" },
   { id: "none", name: "No grid (demo only)" },
-];
+].filter(({ id }) => process.env.TEXT_GRIDS == null || process.env.TEXT_GRIDS.split(",").includes(id));
 
 // The big table pages in src/big-table, at #/scroll/<grid>?rows=<rows>
 const SCROLL_ROWS = Number(process.env.SCROLL_ROWS ?? 1_000_000_000);
@@ -357,7 +361,7 @@ if (SUITE === "all" || SUITE === "text") {
     for (const grid of TEXT_GRIDS) {
       const route = `/text/${demo.id}/${grid.id}`;
       const result = await measureRuns(`${demo.name} in ${grid.name}`, () =>
-        measurePage(browser, route, TEXT_WARMUP_MS)
+        measurePage(browser, route, demo.warmupMs ?? TEXT_WARMUP_MS)
       );
       results.push({ demo, grid, route, ...result });
     }

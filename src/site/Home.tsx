@@ -446,7 +446,10 @@ function Measuring() {
           It counts animation frames, and reads how long the main thread was busy from Chrome's performance metrics. The
           browser caps out at 60 FPS, so busy time is what separates the fast grids.
         </li>
-        <li>Doom plays its title demo for 8 seconds before measuring, and the text animations run for 3.</li>
+        <li>
+          Doom, ASCII Doom and Doom dots play the title demo for 8 seconds before measuring, and the other text animations
+          run for 3.
+        </li>
         <li>
           Scrolling turns the mouse wheel 200 px, or 10 rows, every 16 ms, then jumps to a random row every frame. It uses
           real wheel input, since the DOM grids ignore synthetic wheel events.

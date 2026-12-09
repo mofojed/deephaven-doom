@@ -66,6 +66,22 @@ export const TEXT: Record<string, Record<string, { fps: number; busy: number }>>
     canvas: { fps: 60.0, busy: 9.3 },
     none: { fps: 60.0, busy: 0.6 },
   },
+  "doom-ascii": {
+    deephaven: { fps: 60.0, busy: 10.1 },
+    "ag-grid": { fps: 10.0, busy: 101.8 },
+    "glide-grid": { fps: 60.0, busy: 8.6 },
+    "regular-table": { fps: 10.3, busy: 98.8 },
+    canvas: { fps: 60.0, busy: 8.6 },
+    none: { fps: 60.0, busy: 2.0 },
+  },
+  "doom-dots": {
+    deephaven: { fps: 60.0, busy: 9.7 },
+    "ag-grid": { fps: 12.7, busy: 79.5 },
+    "glide-grid": { fps: 60.0, busy: 8.6 },
+    "regular-table": { fps: 14.1, busy: 71.9 },
+    canvas: { fps: 60.0, busy: 8.9 },
+    none: { fps: 60.0, busy: 1.9 },
+  },
 };
 
 export type ScrollResult = {
